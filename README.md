@@ -609,6 +609,11 @@ The full list of what this refuses to do, and why, is in
 
 ## Changelog
 
+- **0.1.29**: `merchants --find` matches partial names. Exact slug, name,
+  alias or domain wins; otherwise a query of at least 3 letters or digits that
+  matches exactly one service returns it with `matchType: "partial"` (e.g.
+  `unstoppable` finds Unstoppable Domains). Several matches return
+  `found: false` with up to 5 `candidates` instead of a guess.
 - **0.1.28**: new read-only `merchants [--find <name|domain>] [--json]`
   command: lists the services in the public ROZO directory
   (https://checkout.rozo.ai/services.json), split into those this CLI pays

@@ -223,14 +223,45 @@ function host(s) {
   return (s.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0] ?? '').replace(/:\d+$/, '');
 }
 
-/** The entry for a slug, name, alias or domain (a full URL works too), if any. */
-export function matchMerchant(merchants, query) {
+/** Lowercase letters and digits only, for loose comparison. */
+function compact(s) {
+  return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+export const MIN_PARTIAL_LENGTH = 3;
+export const MAX_CANDIDATES = 5;
+
+/**
+ * `{ kind: 'exact' | 'partial', merchant } | { kind: 'ambiguous', candidates } | { kind: 'none' }`.
+ * Exact slug, name, alias or domain wins; otherwise a single service whose slug, name or alias
+ * contains the query (at least MIN_PARTIAL_LENGTH letters or digits) is a partial match. Several
+ * partial matches are ambiguous and are never guessed.
+ */
+export function resolveMerchant(merchants, query) {
   const q = String(query ?? '').trim().toLowerCase();
-  if (!q) return undefined;
+  if (!q) return { kind: 'none' };
   const h = host(q);
-  return merchants.find(
-    (x) => x.slug === q || x.name.toLowerCase() === q || x.aliases.some((a) => a === q || a === h) || host(x.site) === h,
+  const c = compact(h);
+  const exact = merchants.find(
+    (x) =>
+      x.slug === q ||
+      x.name.toLowerCase() === q ||
+      x.aliases.some((a) => a === q || a === h) ||
+      host(x.site) === h ||
+      (c !== '' && (compact(x.slug) === c || compact(x.name) === c)),
   );
+  if (exact) return { kind: 'exact', merchant: exact };
+  if (c.length < MIN_PARTIAL_LENGTH) return { kind: 'none' };
+  const partial = merchants.filter((x) => [x.slug, x.name, ...x.aliases].some((k) => compact(k).includes(c)));
+  if (partial.length === 1) return { kind: 'partial', merchant: partial[0] };
+  if (partial.length > 1) return { kind: 'ambiguous', candidates: partial.slice(0, MAX_CANDIDATES).map((m) => m.name) };
+  return { kind: 'none' };
+}
+
+/** The entry for an exact or single unambiguous partial match (a full URL works too), if any. */
+export function matchMerchant(merchants, query) {
+  const r = resolveMerchant(merchants, query);
+  return r.kind === 'exact' || r.kind === 'partial' ? r.merchant : undefined;
 }
 
 function meta(d) {
@@ -245,8 +276,20 @@ function meta(d) {
 /** The `merchants` command payload, with or without --find. */
 export function merchantsPayload(d, find) {
   if (find !== undefined) {
-    const m = matchMerchant(d.merchants, find);
-    if (m) return { success: true, ...meta(d), query: find, found: true, merchant: merchantView(m) };
+    const r = resolveMerchant(d.merchants, find);
+    if (r.kind === 'exact' || r.kind === 'partial') {
+      return { success: true, ...meta(d), query: find, found: true, matchType: r.kind, merchant: merchantView(r.merchant) };
+    }
+    if (r.kind === 'ambiguous') {
+      return {
+        success: true,
+        ...meta(d),
+        query: find,
+        found: false,
+        candidates: r.candidates,
+        message: 'several services in the ROZO directory match; ask again with one of the candidates',
+      };
+    }
     return { success: true, ...meta(d), query: find, found: false, message: NOT_FOUND_MESSAGE };
   }
   const views = d.merchants.map(merchantView);
