@@ -2,7 +2,8 @@
 name: checkout-rozo
 description: >
   Alias for the `rozo-checkout` skill. Triggers on "checkout-rozo" and
-  "/checkout-rozo". Pay an OpenRouter Coinbase Payment Link with BTC Lightning,
+  "/checkout-rozo". Pay a Coinbase Payment Link (OpenRouter, Venice, Porkbun and
+  other services) with BTC Lightning,
   USDT/USDC on Solana, BNB Chain, Ethereum, Polygon, Arbitrum, Base or Stellar,
   or a native coin (ETH on Ethereum, Base or Arbitrum, BNB, SOL, POL), or pay a
   Bitrefill invoice ("pay bitrefill", "bitrefill invoice").

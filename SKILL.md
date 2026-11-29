@@ -1,8 +1,8 @@
 ---
 name: rozo-checkout
 description: >
-  Use when an agent needs to pay OpenRouter (or any Coinbase invoice) with the
-  crypto it already holds: USDT/USDC on Solana, BNB Chain, Ethereum, Polygon or
+  Use when an agent needs to pay OpenRouter, Venice, Porkbun or any other
+  service that issues a Coinbase invoice, with the crypto it already holds: USDT/USDC on Solana, BNB Chain, Ethereum, Polygon or
   Arbitrum, USDC on Base or Stellar, BTC over Lightning, or a native coin (ETH
   on Ethereum, Base or Arbitrum, BNB, SOL, POL), with no Coinbase account. A
   bridge creates a one-time deposit order for that coin, then a funder wallet
@@ -17,7 +17,9 @@ description: >
   Bitrefill invoices only (not Stripe). Also pays any x402 API (HTTP 402,
   PAYMENT-REQUIRED) from a prepaid Rozo balance: triggers on "x402", "402
   Payment Required", "pay this x402 endpoint"; the payment leg is USDC on
-  Base only (Solana payment leg is coming later).
+  Base only (Solana payment leg is coming later). To see which services are
+  known to work: "which services can I pay", "can I pay <service>", or
+  `rozo-checkout merchants [--find <name|domain>]`.
 metadata:
   version: 1.2.0
 
@@ -26,6 +28,7 @@ metadata:
   permissions:
     network_endpoints:
       - apiserver.mpprouter.dev   # quote the Coinbase link, create/track the order
+      - checkout.rozo.ai          # merchants only: read the public services.json (GET)
       - intentapiv4.rozo.ai       # bridge order status (payment-api)
       - intentapi.rozo.ai         # wallet balance / payment-option assistance
       - "per-chain public RPCs"   # Mode B only: broadcast the signed transfer
@@ -129,6 +132,29 @@ is exactly the fee that rate produces (rounded up to a whole cent), and
 `callerPays` equals `original + serviceFee` in both the quote and the created
 order. If a response ever shows a discount, or the amounts do not add up, stop
 and explain; do not proceed.
+
+## Which services can be paid
+
+Not only OpenRouter: any service whose checkout issues a Coinbase payment link
+works the same way (for example Venice AI, Porkbun or Unstoppable Domains). The
+list of known services is public and kept in one place,
+https://checkout.rozo.ai/services.json, which the site, the ROZO Checkout MCP
+server and this CLI all read. Do not answer from memory; ask the CLI:
+
+```bash
+npx @rozoai/checkout merchants --json                  # all known services
+npx @rozoai/checkout merchants --find venice.ai --json  # one service, by name or domain
+```
+
+It is read-only (no order, no key). The output says `source: "live"` or, when
+the file cannot be read within 3 seconds, `source: "snapshot"` with the date of
+the list bundled in this version. Services are split into
+`payableWithThisCli` (Coinbase payment link: use `pay`) and
+`payOnWebCheckout` (they issue a Stripe crypto link, which this CLI cannot pay:
+send the user to https://checkout.rozo.ai/services). For a service that is not
+listed, the answer is "not in the ROZO directory; any service that issues a
+Coinbase payment link may still work": run `quote` on its link to find out.
+Coins accepted per service: https://checkout.rozo.ai/pay-with.
 
 ## Bitrefill invoice
 

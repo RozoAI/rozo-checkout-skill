@@ -22728,14 +22728,14 @@ var require_url_state_machine = __commonJS({
         len: maxLen
       };
     }
-    function serializeHost(host) {
-      if (typeof host === "number") {
-        return serializeIPv4(host);
+    function serializeHost(host2) {
+      if (typeof host2 === "number") {
+        return serializeIPv4(host2);
       }
-      if (host instanceof Array) {
-        return "[" + serializeIPv6(host) + "]";
+      if (host2 instanceof Array) {
+        return "[" + serializeIPv6(host2) + "]";
       }
-      return host;
+      return host2;
     }
     function trimControlChars(url) {
       return url.replace(/^[\u0000-\u001F\u0020]+|[\u0000-\u001F\u0020]+$/g, "");
@@ -23038,11 +23038,11 @@ var require_url_state_machine = __commonJS({
           this.parseError = true;
           return failure;
         }
-        const host = parseHost(this.buffer, isSpecial(this.url));
-        if (host === failure) {
+        const host2 = parseHost(this.buffer, isSpecial(this.url));
+        if (host2 === failure) {
           return failure;
         }
-        this.url.host = host;
+        this.url.host = host2;
         this.buffer = "";
         this.state = "port";
         if (this.stateOverride === "hostname") {
@@ -23057,11 +23057,11 @@ var require_url_state_machine = __commonJS({
           this.parseError = true;
           return false;
         }
-        const host = parseHost(this.buffer, isSpecial(this.url));
-        if (host === failure) {
+        const host2 = parseHost(this.buffer, isSpecial(this.url));
+        if (host2 === failure) {
           return failure;
         }
-        this.url.host = host;
+        this.url.host = host2;
         this.buffer = "";
         this.state = "path start";
         if (this.stateOverride) {
@@ -23176,14 +23176,14 @@ var require_url_state_machine = __commonJS({
           }
           this.state = "path start";
         } else {
-          let host = parseHost(this.buffer, isSpecial(this.url));
-          if (host === failure) {
+          let host2 = parseHost(this.buffer, isSpecial(this.url));
+          if (host2 === failure) {
             return failure;
           }
-          if (host === "localhost") {
-            host = "";
+          if (host2 === "localhost") {
+            host2 = "";
           }
-          this.url.host = host;
+          this.url.host = host2;
           if (this.stateOverride) {
             return false;
           }
@@ -25261,13 +25261,13 @@ var require_buffer_util = __commonJS({
     "use strict";
     var { EMPTY_BUFFER } = require_constants();
     var FastBuffer = Buffer[Symbol.species];
-    function concat3(list, totalLength) {
-      if (list.length === 0) return EMPTY_BUFFER;
-      if (list.length === 1) return list[0];
+    function concat3(list2, totalLength) {
+      if (list2.length === 0) return EMPTY_BUFFER;
+      if (list2.length === 1) return list2[0];
       const target = Buffer.allocUnsafe(totalLength);
       let offset = 0;
-      for (let i = 0; i < list.length; i++) {
-        const buf = list[i];
+      for (let i = 0; i < list2.length; i++) {
+        const buf = list2[i];
         target.set(buf, offset);
         offset += buf.length;
       }
@@ -27102,14 +27102,14 @@ var require_sender = __commonJS({
        * @param {Function} [cb] Callback
        * @private
        */
-      sendFrame(list, cb) {
-        if (list.length === 2) {
+      sendFrame(list2, cb) {
+        if (list2.length === 2) {
           this._socket.cork();
-          this._socket.write(list[0]);
-          this._socket.write(list[1], cb);
+          this._socket.write(list2[0]);
+          this._socket.write(list2[1], cb);
           this._socket.uncork();
         } else {
-          this._socket.write(list[0], cb);
+          this._socket.write(list2[0], cb);
         }
       }
     };
@@ -32660,7 +32660,7 @@ var require_index_cjs = __commonJS({
         return instructions.map((instruction) => {
           return {
             programIdIndex: findKeyIndex(instruction.programId),
-            accountKeyIndexes: instruction.keys.map((meta) => findKeyIndex(meta.pubkey)),
+            accountKeyIndexes: instruction.keys.map((meta2) => findKeyIndex(meta2.pubkey)),
             data: instruction.data
           };
         });
@@ -32798,10 +32798,10 @@ var require_index_cjs = __commonJS({
       getMessageComponents() {
         const mapEntries = [...this.keyMetaMap.entries()];
         assert8(mapEntries.length <= 256, "Max static account keys length exceeded");
-        const writableSigners = mapEntries.filter(([, meta]) => meta.isSigner && meta.isWritable);
-        const readonlySigners = mapEntries.filter(([, meta]) => meta.isSigner && !meta.isWritable);
-        const writableNonSigners = mapEntries.filter(([, meta]) => !meta.isSigner && meta.isWritable);
-        const readonlyNonSigners = mapEntries.filter(([, meta]) => !meta.isSigner && !meta.isWritable);
+        const writableSigners = mapEntries.filter(([, meta2]) => meta2.isSigner && meta2.isWritable);
+        const readonlySigners = mapEntries.filter(([, meta2]) => meta2.isSigner && !meta2.isWritable);
+        const writableNonSigners = mapEntries.filter(([, meta2]) => !meta2.isSigner && meta2.isWritable);
+        const readonlyNonSigners = mapEntries.filter(([, meta2]) => !meta2.isSigner && !meta2.isWritable);
         const header = {
           numRequiredSignatures: writableSigners.length + readonlySigners.length,
           numReadonlySignedAccounts: readonlySigners.length,
@@ -33575,7 +33575,7 @@ var require_index_cjs = __commonJS({
           } = instruction;
           return {
             programIdIndex: accountKeys.indexOf(programId.toString()),
-            accounts: instruction.keys.map((meta) => accountKeys.indexOf(meta.pubkey.toString())),
+            accounts: instruction.keys.map((meta2) => accountKeys.indexOf(meta2.pubkey.toString())),
             data: bs58__default.default.encode(data)
           };
         });
@@ -35877,7 +35877,7 @@ Message: ${transactionMessage}.
         return this.state.deactivationSlot === U64_MAX;
       }
       static deserialize(accountData) {
-        const meta = decodeData(LookupTableMetaLayout, accountData);
+        const meta2 = decodeData(LookupTableMetaLayout, accountData);
         const serializedAddressesLen = accountData.length - LOOKUP_TABLE_META_SIZE;
         assert8(serializedAddressesLen >= 0, "lookup table is invalid");
         assert8(serializedAddressesLen % 32 === 0, "lookup table is invalid");
@@ -35886,10 +35886,10 @@ Message: ${transactionMessage}.
           addresses
         } = BufferLayout__namespace.struct([BufferLayout__namespace.seq(publicKey(), numSerializedAddresses, "addresses")]).decode(accountData.slice(LOOKUP_TABLE_META_SIZE));
         return {
-          deactivationSlot: meta.deactivationSlot,
-          lastExtendedSlot: meta.lastExtendedSlot,
-          lastExtendedSlotStartIndex: meta.lastExtendedStartIndex,
-          authority: meta.authority.length !== 0 ? new PublicKey4(meta.authority[0]) : void 0,
+          deactivationSlot: meta2.deactivationSlot,
+          lastExtendedSlot: meta2.lastExtendedSlot,
+          lastExtendedSlotStartIndex: meta2.lastExtendedStartIndex,
+          authority: meta2.authority.length !== 0 ? new PublicKey4(meta2.authority[0]) : void 0,
           addresses: addresses.map((address) => new PublicKey4(address))
         };
       }
@@ -36193,11 +36193,11 @@ Message: ${transactionMessage}.
             await sleep2(waitTime);
             waitTime *= 2;
           }
-          const text = await res.text();
+          const text2 = await res.text();
           if (res.ok) {
-            callback(null, text);
+            callback(null, text2);
           } else {
-            callback(new Error(`${res.status} ${res.statusText}: ${text}`));
+            callback(new Error(`${res.status} ${res.statusText}: ${text2}`));
           }
         } catch (err) {
           if (err instanceof Error) callback(err);
@@ -37957,10 +37957,10 @@ Message: ${transactionMessage}.
                 ...result,
                 transactions: result.transactions.map(({
                   transaction,
-                  meta,
+                  meta: meta2,
                   version: version5
                 }) => ({
-                  meta,
+                  meta: meta2,
                   transaction: {
                     ...transaction,
                     message: versionedMessageFromResponse(version5, transaction.message)
@@ -38187,11 +38187,11 @@ Message: ${transactionMessage}.
           ...result,
           transactions: result.transactions.map(({
             transaction,
-            meta
+            meta: meta2
           }) => {
             const message = new Message(transaction.message);
             return {
-              meta,
+              meta: meta2,
               transaction: {
                 ...transaction,
                 message
@@ -38203,10 +38203,10 @@ Message: ${transactionMessage}.
           ...block,
           transactions: block.transactions.map(({
             transaction,
-            meta
+            meta: meta2
           }) => {
             return {
-              meta,
+              meta: meta2,
               transaction: Transaction3.populate(transaction.message, transaction.signatures)
             };
           })
@@ -41495,9 +41495,9 @@ var EXIT_OK = 0;
 var EXIT_ERROR = 1;
 var EXIT_USAGE = 2;
 var EXIT_UNCONFIRMED = 3;
-function redact(text) {
-  if (text === null || text === void 0) return text;
-  let s = typeof text === "string" ? text : String(text);
+function redact(text2) {
+  if (text2 === null || text2 === void 0) return text2;
+  let s = typeof text2 === "string" ? text2 : String(text2);
   s = s.replace(/0x[0-9a-fA-F]{64}/g, "0x<redacted>");
   s = s.replace(/\b[0-9a-fA-F]{64}\b/g, "<redacted>");
   s = s.replace(/\b[1-9A-HJ-NP-Za-km-z]{80,90}\b/g, "<redacted>");
@@ -41505,9 +41505,9 @@ function redact(text) {
   s = s.replace(/\b([a-zA-Z][a-zA-Z0-9+.-]*):\/\/([^\s"'<>]+)/g, (m, scheme, rest) => {
     if (PUBLIC_SUPPORT_URLS.has(m.replace(/[.,;:!?)]+$/, ""))) return m;
     const withoutUserinfo = rest.includes("@") ? rest.slice(rest.indexOf("@") + 1) : rest;
-    const host = withoutUserinfo.split(/[/?#]/)[0];
-    const hadMore = withoutUserinfo.length > host.length;
-    return `${scheme}://${host}${hadMore ? "/<redacted>" : ""}`;
+    const host2 = withoutUserinfo.split(/[/?#]/)[0];
+    const hadMore = withoutUserinfo.length > host2.length;
+    return `${scheme}://${host2}${hadMore ? "/<redacted>" : ""}`;
   });
   s = s.replace(/\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 <redacted>");
   s = s.replace(/\bak_[A-Za-z0-9_-]{8,}/g, "ak_<redacted>");
@@ -41845,8 +41845,8 @@ function nativeOfferFor({ chainId, tokenSymbol, supportedSources, nativeMinUsd, 
   if (!isNativeSource(cid, sym)) {
     return { ok: false, code: "NOT_NATIVE", reason: `${label} is not a native coin.`, minUsd: null };
   }
-  const list = supportedSources && typeof supportedSources === "object" ? supportedSources[cid] : null;
-  if (!Array.isArray(list) || !list.map((t) => String(t).toUpperCase()).includes(sym)) {
+  const list2 = supportedSources && typeof supportedSources === "object" ? supportedSources[cid] : null;
+  if (!Array.isArray(list2) || !list2.map((t) => String(t).toUpperCase()).includes(sym)) {
     return {
       ok: false,
       code: "NATIVE_NOT_OFFERED",
@@ -41906,8 +41906,8 @@ function zecRequiredConfirmations(usd) {
   return Number.isFinite(n) && n >= ZEC_TWO_CONF_FROM_USD ? 2 : 1;
 }
 function zecShieldedOfferFor({ supportedSources, sourceMeta, callerPaysUsd }) {
-  const list = supportedSources && typeof supportedSources === "object" ? supportedSources[ZEC_CHAIN_ID] : null;
-  if (!Array.isArray(list) || !list.map((t) => String(t).toUpperCase()).includes(ZEC_SYMBOL)) {
+  const list2 = supportedSources && typeof supportedSources === "object" ? supportedSources[ZEC_CHAIN_ID] : null;
+  if (!Array.isArray(list2) || !list2.map((t) => String(t).toUpperCase()).includes(ZEC_SYMBOL)) {
     return {
       ok: false,
       code: "ZEC_NOT_OFFERED",
@@ -41915,8 +41915,8 @@ function zecShieldedOfferFor({ supportedSources, sourceMeta, callerPaysUsd }) {
       requiredConfirmations: null
     };
   }
-  const meta = sourceMeta && typeof sourceMeta === "object" ? sourceMeta[ZEC_SOURCE_META_KEY] : null;
-  const available = meta && typeof meta === "object" && (meta.shieldedAvailable === true || meta.shielded_available === true);
+  const meta2 = sourceMeta && typeof sourceMeta === "object" ? sourceMeta[ZEC_SOURCE_META_KEY] : null;
+  const available = meta2 && typeof meta2 === "object" && (meta2.shieldedAvailable === true || meta2.shielded_available === true);
   if (!available) {
     return {
       ok: false,
@@ -42102,7 +42102,7 @@ function maskMemo(memo) {
 }
 
 // scripts/src/lib/cli-args.mjs
-var COMMANDS = ["pay", "quote", "status", "receipt", "resume", "help", "version"];
+var COMMANDS = ["pay", "quote", "status", "receipt", "resume", "merchants", "help", "version"];
 var CHAIN_ALIASES = {
   ethereum: "1",
   eth: "1",
@@ -42288,7 +42288,9 @@ var VALUE_FLAGS = /* @__PURE__ */ new Set([
   // Optional channel label for reporting (pay, quote)
   "utm-source",
   // Optional contact email so ROZO can reach the payer (pay)
-  "email"
+  "email",
+  // Look up one service in the public directory (merchants)
+  "find"
 ]);
 function resolveFromPreset(value) {
   try {
@@ -42357,6 +42359,21 @@ function parseCliArgs(argv) {
   }
   const target = positional[1];
   const json = Boolean(flags.json);
+  if (flags.find !== void 0 && command !== "merchants") {
+    throw new CliError("BAD_VALUE", "--find only applies to the merchants command.");
+  }
+  if (command === "merchants") {
+    if (flags.find !== void 0 && target !== void 0) {
+      throw new CliError("CONFLICTING_FLAGS", "Use either merchants <name> or merchants --find <name>, not both.");
+    }
+    const raw = flags.find ?? target;
+    if (raw === void 0) return { command, json };
+    const find = String(raw).trim();
+    if (!find || find.length > 200) {
+      throw new CliError("BAD_VALUE", "--find needs a service name, slug or domain (at most 200 characters).");
+    }
+    return { command, json, find };
+  }
   let utmSource;
   if (flags["utm-source"] !== void 0 && (command === "pay" || command === "quote")) {
     utmSource = normalizeUtmSource(String(flags["utm-source"]));
@@ -42534,6 +42551,7 @@ USAGE
   npx @rozoai/checkout status <rozoPaymentId | coinbase-link>
   npx @rozoai/checkout receipt <rozoPaymentId | coinbase-link>
   npx @rozoai/checkout resume <rozoPaymentId>
+  npx @rozoai/checkout merchants [--find <name|domain>]   (services you can pay; read-only)
   npx @rozoai/checkout x402 <topup|pay|balance>      (pay any x402 API; see x402 --help)
 
 COINS (--with)
@@ -42622,6 +42640,16 @@ RESUME
   enough time left it prints the hosted payment page and, after you confirm
   (or with --yes), the exact deposit instructions again. A paid order is
   reported as paid (exit 0); an expired one says so and how to start over.
+
+MERCHANTS
+  merchants lists the services in the public ROZO directory
+  (https://checkout.rozo.ai/services.json, the same list the site and the MCP
+  server use), split into those this CLI pays (they issue a Coinbase payment
+  link) and those paid on the web checkout (https://checkout.rozo.ai/services).
+  --find <name|domain> looks up one service. It only reads that public file
+  (3 s timeout); when it cannot, it uses a list bundled with this version and
+  says so. A service missing from the directory may still work if it issues a
+  Coinbase payment link.
 
 PRIVACY
   Each order carries an anonymous install id: a random UUID created on first
@@ -43978,8 +44006,8 @@ function getEncodable(bytes) {
     return getEncodableList(bytes.map((x) => getEncodable(x)));
   return getEncodableBytes(bytes);
 }
-function getEncodableList(list) {
-  const bodyLength = list.reduce((acc, x) => acc + x.length, 0);
+function getEncodableList(list2) {
+  const bodyLength = list2.reduce((acc, x) => acc + x.length, 0);
   const sizeOfBodyLength = getSizeOfLength(bodyLength);
   const length = (() => {
     if (bodyLength <= 55)
@@ -44002,7 +44030,7 @@ function getEncodableList(list) {
         else
           cursor.pushUint32(bodyLength);
       }
-      for (const { encode: encode4 } of list) {
+      for (const { encode: encode4 } of list2) {
         encode4(cursor);
       }
     }
@@ -46620,11 +46648,11 @@ function packetToBytes(packet) {
     return new Uint8Array(1);
   const bytes = new Uint8Array(stringToBytes(value).byteLength + 2);
   let offset = 0;
-  const list = value.split(".");
-  for (let i = 0; i < list.length; i++) {
-    let encoded = stringToBytes(list[i]);
+  const list2 = value.split(".");
+  for (let i = 0; i < list2.length; i++) {
+    let encoded = stringToBytes(list2[i]);
     if (encoded.byteLength > 255)
-      encoded = stringToBytes(encodeLabelhash(labelhash(list[i])));
+      encoded = stringToBytes(encodeLabelhash(labelhash(list2[i])));
     bytes[offset] = encoded.length;
     bytes.set(encoded, offset + 1);
     offset += encoded.length + 1;
@@ -49778,8 +49806,8 @@ function getEncodable2(bytes) {
     return getEncodableList2(bytes.map((x) => getEncodable2(x)));
   return getEncodableBytes2(bytes);
 }
-function getEncodableList2(list) {
-  const bodyLength = list.reduce((acc, x) => acc + x.length, 0);
+function getEncodableList2(list2) {
+  const bodyLength = list2.reduce((acc, x) => acc + x.length, 0);
   const sizeOfBodyLength = getSizeOfLength2(bodyLength);
   const length = (() => {
     if (bodyLength <= 55)
@@ -49802,7 +49830,7 @@ function getEncodableList2(list) {
         else
           cursor.pushUint32(bodyLength);
       }
-      for (const { encode: encode4 } of list) {
+      for (const { encode: encode4 } of list2) {
         encode4(cursor);
       }
     }
@@ -54773,16 +54801,16 @@ function findGitRepo(dir) {
     }
     if (st) {
       if (st.isDirectory()) return { root: cur, gitDir: dotGit };
-      let text;
+      let text2;
       try {
-        text = fs4.readFileSync(dotGit, "utf8");
+        text2 = fs4.readFileSync(dotGit, "utf8");
       } catch {
         throw new SkillError(
           "TRACKED_DOTENV_UNVERIFIABLE",
           "A .git entry exists here but could not be read, so tracked status cannot be proved. Refusing."
         );
       }
-      const m = /^gitdir:\s*(.+)\s*$/m.exec(text);
+      const m = /^gitdir:\s*(.+)\s*$/m.exec(text2);
       if (!m) {
         throw new SkillError(
           "TRACKED_DOTENV_UNVERIFIABLE",
@@ -54934,9 +54962,9 @@ var ALLOWED_PATTERN = /^ROZO_CHECKOUT_RPC_[A-Za-z0-9_]+$/;
 function isAllowedKey(key) {
   return ALLOWED_KEYS.includes(key) || ALLOWED_PATTERN.test(key);
 }
-function parseDotenv(text) {
+function parseDotenv(text2) {
   const vars = {};
-  const lines = String(text).split(/\r?\n/);
+  const lines = String(text2).split(/\r?\n/);
   lines.forEach((rawLine, i) => {
     const lineNo = i + 1;
     const line = rawLine.trim();
@@ -55054,10 +55082,10 @@ function assertKeyfileSafe(file) {
   assertNotTrackedByGit(file);
   return true;
 }
-function parseSolanaKeypairJson(text) {
+function parseSolanaKeypairJson(text2) {
   let arr;
   try {
-    arr = JSON.parse(String(text));
+    arr = JSON.parse(String(text2));
   } catch {
     throw new SkillError(
       "BAD_KEYPAIR_FILE",
@@ -55188,9 +55216,9 @@ function decryptKeystoreV3(keystore, passphrase) {
   }
   return `0x${secret.toString("hex")}`;
 }
-function safeParseJson(text) {
+function safeParseJson(text2) {
   try {
-    return JSON.parse(text);
+    return JSON.parse(text2);
   } catch {
     throw new SkillError("BAD_KEYSTORE", "That keystore file is not valid JSON.");
   }
@@ -55201,8 +55229,8 @@ function timingSafeEqualHex(a, b) {
   if (ab.length === 0 || ab.length !== bb.length) return false;
   return crypto6.timingSafeEqual(ab, bb);
 }
-function looksLikeKeystore(text) {
-  const t = String(text).trimStart();
+function looksLikeKeystore(text2) {
+  const t = String(text2).trimStart();
   if (!t.startsWith("{")) return false;
   try {
     const o = JSON.parse(t);
@@ -55218,16 +55246,16 @@ function searchedSuffix(searched) {
 function planKeySource({ family, keyfile, env = process.env, searched }) {
   if (keyfile) {
     const resolved = expandHome(keyfile);
-    let text;
+    let text2;
     try {
-      text = fs6.readFileSync(resolved, "utf8");
+      text2 = fs6.readFileSync(resolved, "utf8");
     } catch (err) {
       throw new SkillError(
         "KEYFILE_UNREADABLE",
         `Cannot read ${displayPath(resolved)} (${err.code || "unknown error"}).`
       );
     }
-    const kind = looksLikeKeystore(text) ? "keystore" : "keypair-file";
+    const kind = looksLikeKeystore(text2) ? "keystore" : "keypair-file";
     if (kind === "keypair-file" && family === "evm") {
       throw new SkillError(
         "BAD_KEYSTORE",
@@ -55280,9 +55308,9 @@ async function loadKeySource(plan, { family, env = process.env, askPassphrase } 
     return { secretKey: decodeSolanaEnvKey(raw), label: plan.label, kind: plan.kind };
   }
   assertKeyfileSafe(plan.path);
-  const text = fs6.readFileSync(plan.path, "utf8");
+  const text2 = fs6.readFileSync(plan.path, "utf8");
   if (plan.kind === "keypair-file") {
-    return { secretKey: parseSolanaKeypairJson(text), label: plan.label, kind: plan.kind };
+    return { secretKey: parseSolanaKeypairJson(text2), label: plan.label, kind: plan.kind };
   }
   let passphrase = env[KEYSTORE_PASSPHRASE_ENV];
   if (passphrase === void 0 || passphrase === "") {
@@ -55294,7 +55322,7 @@ async function loadKeySource(plan, { family, env = process.env, askPassphrase } 
     }
     passphrase = await askPassphrase();
   }
-  const privateKey = decryptKeystoreV3(text, passphrase);
+  const privateKey = decryptKeystoreV3(text2, passphrase);
   return { privateKey, label: plan.label, kind: plan.kind };
 }
 function planSignability({
@@ -55369,10 +55397,10 @@ function rateLimitInfo(res) {
   const present = Object.fromEntries(Object.entries(info).filter(([, v]) => v !== null));
   return Object.keys(present).length ? present : null;
 }
-function parseBody(text) {
-  if (!text) return null;
+function parseBody(text2) {
+  if (!text2) return null;
   try {
-    return JSON.parse(text);
+    return JSON.parse(text2);
   } catch {
     return null;
   }
@@ -55391,8 +55419,8 @@ async function fetchOnce(method, url, body, timeoutMs) {
       body: body !== void 0 ? JSON.stringify(body) : void 0,
       signal: controller.signal
     });
-    const text = await res.text();
-    return { res, text };
+    const text2 = await res.text();
+    return { res, text: text2 };
   } catch (err) {
     throw new SkillError(
       err?.name === "AbortError" ? "HTTP_TIMEOUT" : "HTTP_UNREACHABLE",
@@ -55413,13 +55441,13 @@ async function request(method, url, {
   let waitedMs = 0;
   let retries = 0;
   for (; ; ) {
-    const { res, text } = await fetchOnce(method, url, body, timeoutMs);
-    const json = parseBody(text);
+    const { res, text: text2 } = await fetchOnce(method, url, body, timeoutMs);
+    const json = parseBody(text2);
     if (res.ok) {
       if (json === null) {
         throw new SkillError("HTTP_BAD_JSON", "Endpoint returned a non-JSON body.", {
           url: redactUrl(url),
-          snippet: redact(text).slice(0, 400)
+          snippet: redact(text2).slice(0, 400)
         });
       }
       return json;
@@ -55442,7 +55470,7 @@ async function request(method, url, {
     throw new SkillError(code, redact(String(message)), {
       httpStatus: res.status,
       url: redactUrl(url),
-      body: json ?? redact(text).slice(0, 800),
+      body: json ?? redact(text2).slice(0, 800),
       ...retryable ? {
         retries,
         retryAfterSeconds: hintMs === null ? null : Math.ceil(hintMs / 1e3)
@@ -56915,8 +56943,8 @@ function duplicateInvoicePaymentId(err) {
 function providerFromPayment(payment) {
   if (!payment) return null;
   if (String(payment.orderId ?? payment.order_id ?? "").startsWith("bitrefill_")) return PROVIDER_BITREFILL;
-  const meta = payment.metadata?.provider;
-  if (meta) return String(meta).toLowerCase();
+  const meta2 = payment.metadata?.provider;
+  if (meta2) return String(meta2).toLowerCase();
   return null;
 }
 function earliestExpiry(...values) {
@@ -59495,8 +59523,8 @@ function readAgentKey() {
   const fromEnv = process.env[KEY_ENV];
   if (fromEnv && fromEnv.trim()) return { key: fromEnv.trim(), source: "env" };
   try {
-    const text = fs7.readFileSync(keyPath(), "utf8").trim();
-    if (text) return { key: text, source: "file" };
+    const text2 = fs7.readFileSync(keyPath(), "utf8").trim();
+    if (text2) return { key: text2, source: "file" };
   } catch {
   }
   return null;
@@ -59543,8 +59571,8 @@ function decodeBase64Json(value) {
   if (typeof value !== "string" || !value.trim()) return null;
   try {
     const normalized = value.trim().replace(/-/g, "+").replace(/_/g, "/");
-    const text = Buffer.from(normalized, "base64").toString("utf8");
-    const parsed = JSON.parse(text);
+    const text2 = Buffer.from(normalized, "base64").toString("utf8");
+    const parsed = JSON.parse(text2);
     return parsed && typeof parsed === "object" ? parsed : null;
   } catch {
     return null;
@@ -59553,10 +59581,10 @@ function decodeBase64Json(value) {
 function encodeBase64Json(value) {
   return Buffer.from(JSON.stringify(value), "utf8").toString("base64");
 }
-function parseJsonText(text) {
-  if (typeof text !== "string" || !text.trim()) return null;
+function parseJsonText(text2) {
+  if (typeof text2 !== "string" || !text2.trim()) return null;
   try {
-    const parsed = JSON.parse(text);
+    const parsed = JSON.parse(text2);
     return parsed && typeof parsed === "object" ? parsed : null;
   } catch {
     return null;
@@ -59772,7 +59800,7 @@ async function x402Api(method, path9, { body, key, fetchImpl = globalThis.fetch,
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
   let res;
-  let text;
+  let text2;
   try {
     res = await fetchImpl(url, {
       method,
@@ -59786,7 +59814,7 @@ async function x402Api(method, path9, { body, key, fetchImpl = globalThis.fetch,
       body: body !== void 0 ? JSON.stringify(body) : void 0,
       signal: controller.signal
     });
-    text = await res.text();
+    text2 = await res.text();
   } catch (err) {
     throw new SkillError(
       err?.name === "AbortError" ? "HTTP_TIMEOUT" : "HTTP_UNREACHABLE",
@@ -59798,7 +59826,7 @@ async function x402Api(method, path9, { body, key, fetchImpl = globalThis.fetch,
   }
   let json = null;
   try {
-    json = text ? JSON.parse(text) : null;
+    json = text2 ? JSON.parse(text2) : null;
   } catch {
     json = null;
   }
@@ -59815,7 +59843,7 @@ async function x402Api(method, path9, { body, key, fetchImpl = globalThis.fetch,
     throw new SkillError(code, redact(String(message)), {
       httpStatus: res.status,
       url: redactUrl(url),
-      body: redactDeep(json ?? redact(String(text ?? "")).slice(0, 800))
+      body: redactDeep(json ?? redact(String(text2 ?? "")).slice(0, 800))
     });
   }
   if (json === null || typeof json !== "object") {
@@ -59937,9 +59965,9 @@ async function runBalance({ fetchImpl } = {}) {
     recent: pick(resp, "recent", "payments", "history")
   };
 }
-function parseHeaderFlags(list) {
+function parseHeaderFlags(list2) {
   const out2 = {};
-  for (const raw of list ?? []) {
+  for (const raw of list2 ?? []) {
     const idx = String(raw).indexOf(":");
     if (idx <= 0) throw new SkillError("BAD_VALUE", `--header must look like "Name: value", got "${raw}".`);
     const name = raw.slice(0, idx).trim();
@@ -59965,8 +59993,8 @@ async function callTarget(fetchImpl, { url, method, headers, body }, extraHeader
       signal: controller.signal,
       redirect: "manual"
     });
-    const text = await res.text();
-    return { res, text };
+    const text2 = await res.text();
+    return { res, text: text2 };
   } catch (err) {
     throw new SkillError(
       err?.name === "AbortError" ? "HTTP_TIMEOUT" : "HTTP_UNREACHABLE",
@@ -59979,9 +60007,9 @@ async function callTarget(fetchImpl, { url, method, headers, body }, extraHeader
 function headerGetter(res) {
   return (name) => res.headers?.get?.(name) ?? null;
 }
-function bodyOut(text, contentType) {
-  const truncated = text.length > MAX_BODY_CHARS;
-  const s = truncated ? text.slice(0, MAX_BODY_CHARS) : text;
+function bodyOut(text2, contentType) {
+  const truncated = text2.length > MAX_BODY_CHARS;
+  const s = truncated ? text2.slice(0, MAX_BODY_CHARS) : text2;
   if (/json/i.test(contentType ?? "") && !truncated) {
     try {
       return { body: JSON.parse(s), truncated };
@@ -60595,7 +60623,7 @@ async function acApi(method, apiPath, { body, credential, idempotencyKey, fetchI
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS2);
   let res;
-  let text;
+  let text2;
   try {
     res = await fetchImpl(url, {
       method,
@@ -60611,7 +60639,7 @@ async function acApi(method, apiPath, { body, credential, idempotencyKey, fetchI
       signal: controller.signal,
       redirect: "error"
     });
-    text = await res.text();
+    text2 = await res.text();
   } catch (err) {
     throw new SkillError(
       err?.name === "AbortError" ? "HTTP_TIMEOUT" : "HTTP_UNREACHABLE",
@@ -60623,7 +60651,7 @@ async function acApi(method, apiPath, { body, credential, idempotencyKey, fetchI
   }
   let json = null;
   try {
-    json = text ? JSON.parse(text) : null;
+    json = text2 ? JSON.parse(text2) : null;
   } catch {
     json = null;
   }
@@ -60920,6 +60948,196 @@ async function sendReport(report, { env = process.env, fetchImpl = globalThis.fe
   } finally {
     clearTimeout(timer);
   }
+}
+
+// scripts/src/lib/merchants.mjs
+var SERVICES_JSON_URL = "https://checkout.rozo.ai/services.json";
+var DIRECTORY_URL = "https://checkout.rozo.ai/services";
+var PAY_WITH_URL = "https://checkout.rozo.ai/pay-with";
+var SNAPSHOT_AS_OF = "2026-11-30";
+var FETCH_TIMEOUT_MS = 3e3;
+var MAX_BODY_BYTES = 256 * 1024;
+var MAX_ENTRIES = 200;
+var NOT_FOUND_MESSAGE = "not in the ROZO directory; any service that issues a Coinbase payment link may still work";
+var SNAPSHOT = Object.freeze([
+  { slug: "openrouter", name: "OpenRouter", site: "https://openrouter.ai", blurb: "AI model gateway \u2014 one API for every LLM.", rails: ["coinbase"], category: "Model provider", aliases: [] },
+  { slug: "venice", name: "Venice AI", site: "https://venice.ai", blurb: "Private, uncensored AI \u2014 no logins, no tracking.", rails: ["coinbase"], category: "Model provider", aliases: ["venice.ai"] },
+  { slug: "fal", name: "fal.ai", site: "https://fal.ai", blurb: "Generative media APIs: image, video, audio and 3D models.", rails: ["stripe"], category: "Model provider", aliases: ["fal.ai"] },
+  { slug: "commandcode", name: "Command Code", site: "https://commandcode.ai", blurb: "The best coding agent for open models.", rails: ["stripe"], category: "Model provider", aliases: ["commandcode.ai"] },
+  { slug: "porkbun", name: "Porkbun", site: "https://porkbun.com", blurb: "Domain registrar \u2014 domains, hosting, SSL and email.", rails: ["coinbase"], category: null, aliases: ["porkbun.com"] },
+  { slug: "alchemy", name: "Alchemy", site: "https://www.alchemy.com", blurb: "Web3 developer platform: RPC nodes, APIs and SDKs.", rails: ["stripe"], category: null, aliases: ["alchemy.com"] },
+  { slug: "quicknode", name: "QuickNode", site: "https://www.quicknode.com", blurb: "Blockchain infrastructure \u2014 RPC nodes and APIs.", rails: ["coinbase"], category: null, aliases: [] },
+  { slug: "llmgateway", name: "LLM Gateway", site: "https://llmgateway.io", blurb: "Open-source LLM API gateway with prepaid credits for 200+ models.", rails: ["stripe"], category: "Model provider", aliases: ["llmgateway.io"] },
+  { slug: "asksurf", name: "AskSurf", site: "https://asksurf.ai", blurb: "AI crypto research \u2014 real-time market intelligence and signals.", rails: ["coinbase"], category: "Model provider", aliases: ["asksurf.ai"] },
+  { slug: "koinly", name: "Koinly", site: "https://koinly.io", blurb: "Crypto tax and portfolio tracking, done automatically.", rails: ["coinbase"], category: null, aliases: ["koinly.io"] },
+  { slug: "compassmining", name: "Compass Mining", site: "https://compassmining.io", blurb: "Bitcoin mining hardware \u2014 hosting and colocation.", rails: ["coinbase"], category: null, aliases: [] },
+  { slug: "interserver", name: "InterServer", site: "https://www.interserver.net", blurb: "US web hosting, VPS and dedicated servers \u2014 from $3/mo.", rails: ["coinbase"], category: null, aliases: ["interserver.net"] },
+  { slug: "unstoppabledomains", name: "Unstoppable Domains", site: "https://unstoppabledomains.com", blurb: "Web3 domain names you buy once and own in your wallet.", rails: ["coinbase"], category: null, aliases: ["unstoppabledomains.com"] }
+].map((m) => Object.freeze({ ...m, rails: Object.freeze(m.rails), aliases: Object.freeze(m.aliases) })));
+var CTRL = /[\u0000-\u001f\u007f-\u009f<>]/;
+function text(v, max, re) {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  if (!s || s.length > max || CTRL.test(s)) return null;
+  return re && !re.test(s) ? null : s;
+}
+function list(v, maxItems, max, re) {
+  if (v === void 0) return [];
+  if (!Array.isArray(v) || v.length > maxItems) return null;
+  const out2 = v.map((x) => text(x, max, re));
+  return out2.every((x) => x !== null) ? out2 : null;
+}
+var SLUG = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+var RAIL = /^[a-z0-9_-]{1,32}$/;
+function siteUrl(v) {
+  const s = text(v, 200);
+  if (!s) return null;
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" && !u.username && !u.password ? s : null;
+  } catch {
+    return null;
+  }
+}
+function validateEntry(e) {
+  if (!e || typeof e !== "object" || Array.isArray(e)) return null;
+  const slug = text(e.slug, 64, SLUG);
+  const name = text(e.name, 80);
+  const site = siteUrl(e.site);
+  const blurb = text(e.blurb, 300);
+  const category = e.category === void 0 || e.category === null ? null : text(e.category, 60);
+  const rails = list(e.rails, 8, 32, RAIL);
+  const aliases = list(e.aliases, 16, 100, SLUG);
+  if (!slug || !name || !site || !blurb || !rails || !rails.length || !aliases) return null;
+  if (e.category !== void 0 && e.category !== null && category === null) return null;
+  return { slug, name, site, blurb, category, rails, aliases };
+}
+function validateCatalogue(body) {
+  if (!Array.isArray(body) || body.length === 0 || body.length > MAX_ENTRIES) return null;
+  const seen = /* @__PURE__ */ new Set();
+  const out2 = [];
+  for (const e of body) {
+    const m = validateEntry(e);
+    if (m && !seen.has(m.slug)) {
+      seen.add(m.slug);
+      out2.push(m);
+    }
+  }
+  return out2.length ? out2 : null;
+}
+async function readCapped(res, max) {
+  if (!res.body) return null;
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (; ; ) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel().catch(() => {
+      });
+      return null;
+    }
+    chunks.push(value);
+  }
+  const buf = new Uint8Array(total);
+  let off = 0;
+  for (const c2 of chunks) {
+    buf.set(c2, off);
+    off += c2.byteLength;
+  }
+  return new TextDecoder().decode(buf);
+}
+async function loadDirectory({ fetchImpl = globalThis.fetch, timeoutMs = FETCH_TIMEOUT_MS } = {}) {
+  const ctl = new AbortController();
+  let timer;
+  const timeout = new Promise((_, rej) => {
+    timer = setTimeout(() => {
+      ctl.abort();
+      rej(new Error("timeout"));
+    }, timeoutMs);
+  });
+  let reason = "unreachable";
+  try {
+    const read = (async () => {
+      const res = await fetchImpl(SERVICES_JSON_URL, {
+        method: "GET",
+        headers: { accept: "application/json" },
+        signal: ctl.signal
+      });
+      if (!res.ok) {
+        reason = `HTTP ${res.status}`;
+        return null;
+      }
+      const raw = await readCapped(res, MAX_BODY_BYTES);
+      if (raw === null) {
+        reason = "response too large";
+        return null;
+      }
+      const merchants2 = validateCatalogue(JSON.parse(raw));
+      if (!merchants2) reason = "no valid entries";
+      return merchants2;
+    })();
+    const merchants = await Promise.race([read, timeout]);
+    if (merchants) return { source: "live", merchants };
+  } catch (err) {
+    reason = err?.message === "timeout" ? "timeout" : err instanceof SyntaxError ? "bad JSON" : "unreachable";
+  } finally {
+    clearTimeout(timer);
+  }
+  return { source: "snapshot", snapshotAsOf: SNAPSHOT_AS_OF, reason, merchants: SNAPSHOT };
+}
+function isPayableHere(m) {
+  return m.rails.includes("coinbase");
+}
+function merchantView(m) {
+  const here = isPayableHere(m);
+  const kind = m.rails.includes("stripe") ? "a Stripe crypto payment link" : "a crypto payment link";
+  return {
+    slug: m.slug,
+    name: m.name,
+    site: m.site,
+    blurb: m.blurb,
+    category: m.category,
+    rails: [...m.rails],
+    payableWithThisCli: here,
+    howToPay: here ? `${m.name} issues a Coinbase payment link. Run: rozo-checkout pay <link> --with <coin>` : `${m.name} issues ${kind}. This CLI pays Coinbase links only; pay it on ${DIRECTORY_URL}`
+  };
+}
+function host(s) {
+  return (s.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").split(/[/?#]/)[0] ?? "").replace(/:\d+$/, "");
+}
+function matchMerchant(merchants, query) {
+  const q = String(query ?? "").trim().toLowerCase();
+  if (!q) return void 0;
+  const h = host(q);
+  return merchants.find(
+    (x) => x.slug === q || x.name.toLowerCase() === q || x.aliases.some((a) => a === q || a === h) || host(x.site) === h
+  );
+}
+function meta(d) {
+  return {
+    source: d.source,
+    ...d.source === "snapshot" ? { snapshotAsOf: d.snapshotAsOf ?? SNAPSHOT_AS_OF, fallbackReason: d.reason } : {},
+    directoryUrl: DIRECTORY_URL,
+    payWithUrl: PAY_WITH_URL
+  };
+}
+function merchantsPayload(d, find) {
+  if (find !== void 0) {
+    const m = matchMerchant(d.merchants, find);
+    if (m) return { success: true, ...meta(d), query: find, found: true, merchant: merchantView(m) };
+    return { success: true, ...meta(d), query: find, found: false, message: NOT_FOUND_MESSAGE };
+  }
+  const views = d.merchants.map(merchantView);
+  return {
+    success: true,
+    ...meta(d),
+    count: views.length,
+    payableWithThisCli: views.filter((v) => v.payableWithThisCli),
+    payOnWebCheckout: views.filter((v) => !v.payableWithThisCli)
+  };
 }
 
 // scripts/src/agent-checkout.mjs
@@ -62007,6 +62225,36 @@ async function cmdAgentCheckout(argv) {
   out();
   return EXIT_OK;
 }
+async function cmdMerchants(opts) {
+  const payload = merchantsPayload(await loadDirectory(), opts.find);
+  if (opts.json) {
+    printJson(payload);
+    return EXIT_OK;
+  }
+  const source = payload.source === "live" ? `live from ${SERVICES_JSON_URL}` : `bundled list as of ${payload.snapshotAsOf} (live directory ${payload.fallbackReason || "unavailable"})`;
+  const row = (v) => `  ${bold(v.name.padEnd(20))} ${v.site.padEnd(32)} ${dim(v.blurb)}`;
+  out();
+  if (opts.find !== void 0) {
+    if (payload.found) {
+      out(row(payload.merchant));
+      out(`  ${payload.merchant.payableWithThisCli ? green(payload.merchant.howToPay) : yellow(payload.merchant.howToPay)}`);
+    } else {
+      out(`  "${opts.find}": ${payload.message}.`);
+      out(dim("  Check with: rozo-checkout quote <coinbase-link>"));
+    }
+  } else {
+    out(`  ${bold("Pay with this CLI")} (Coinbase payment link: rozo-checkout pay <link> --with <coin>)`);
+    for (const v of payload.payableWithThisCli) out(row(v));
+    out();
+    out(`  ${bold("Pay on the web checkout")} (${payload.directoryUrl})`);
+    for (const v of payload.payOnWebCheckout) out(row(v));
+    out();
+    out(dim(`  ${payload.count} services. Coins accepted: ${payload.payWithUrl}`));
+  }
+  out(dim(`  Source: ${source}`));
+  out();
+  return EXIT_OK;
+}
 async function main9() {
   if (isAgentCheckoutArgv(process.argv.slice(2))) {
     return cmdAgentCheckout(process.argv.slice(2));
@@ -62063,6 +62311,8 @@ ${AC_HELP}` : HELP;
       return cmdReceipt(opts);
     case "resume":
       return cmdResume(opts);
+    case "merchants":
+      return cmdMerchants(opts);
     case "pay":
       try {
         return await withReport(opts.bitrefill ? "bitrefill" : "coinbase", () => cmdPay(opts), {
