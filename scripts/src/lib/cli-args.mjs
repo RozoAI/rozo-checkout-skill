@@ -12,7 +12,7 @@ import { normalizeUtmSource } from './utm.mjs';
 import { normalizeContactEmail } from './support.mjs';
 import { isRozoPaymentId } from './ids.mjs';
 
-export const COMMANDS = ['pay', 'quote', 'status', 'receipt', 'resume', 'help', 'version'];
+export const COMMANDS = ['pay', 'quote', 'status', 'receipt', 'resume', 'merchants', 'help', 'version'];
 
 /**
  * Chain aliases accepted in a preset. The canonical name is the key's value.
@@ -256,6 +256,8 @@ const VALUE_FLAGS = new Set([
   'utm-source',
   // Optional contact email so ROZO can reach the payer (pay)
   'email',
+  // Look up one service in the public directory (merchants)
+  'find',
 ]);
 
 /**
@@ -340,6 +342,25 @@ export function parseCliArgs(argv) {
 
   const target = positional[1];
   const json = Boolean(flags.json);
+
+  if (flags.find !== undefined && command !== 'merchants') {
+    throw new CliError('BAD_VALUE', '--find only applies to the merchants command.');
+  }
+
+  // Read-only: lists the public service directory. `merchants <name>` is the
+  // same as `merchants --find <name>`.
+  if (command === 'merchants') {
+    if (flags.find !== undefined && target !== undefined) {
+      throw new CliError('CONFLICTING_FLAGS', 'Use either merchants <name> or merchants --find <name>, not both.');
+    }
+    const raw = flags.find ?? target;
+    if (raw === undefined) return { command, json };
+    const find = String(raw).trim();
+    if (!find || find.length > 200) {
+      throw new CliError('BAD_VALUE', '--find needs a service name, slug or domain (at most 200 characters).');
+    }
+    return { command, json, find };
+  }
 
   // Optional channel label. Validated here so a typo is reported before any
   // order exists; undefined means "fall back to ROZO_CHECKOUT_UTM_SOURCE".
@@ -547,6 +568,7 @@ USAGE
   npx @rozoai/checkout status <rozoPaymentId | coinbase-link>
   npx @rozoai/checkout receipt <rozoPaymentId | coinbase-link>
   npx @rozoai/checkout resume <rozoPaymentId>
+  npx @rozoai/checkout merchants [--find <name|domain>]   (services you can pay; read-only)
   npx @rozoai/checkout x402 <topup|pay|balance>      (pay any x402 API; see x402 --help)
 
 COINS (--with)
@@ -635,6 +657,16 @@ RESUME
   enough time left it prints the hosted payment page and, after you confirm
   (or with --yes), the exact deposit instructions again. A paid order is
   reported as paid (exit 0); an expired one says so and how to start over.
+
+MERCHANTS
+  merchants lists the services in the public ROZO directory
+  (https://checkout.rozo.ai/services.json, the same list the site and the MCP
+  server use), split into those this CLI pays (they issue a Coinbase payment
+  link) and those paid on the web checkout (https://checkout.rozo.ai/services).
+  --find <name|domain> looks up one service. It only reads that public file
+  (3 s timeout); when it cannot, it uses a list bundled with this version and
+  says so. A service missing from the directory may still work if it issues a
+  Coinbase payment link.
 
 PRIVACY
   Each order carries an anonymous install id: a random UUID created on first

@@ -1,8 +1,8 @@
 {
   "name": "@rozoai/checkout",
-  "version": "0.1.27",
+  "version": "0.1.28",
   "type": "module",
-  "description": "Pay OpenRouter, or any Coinbase invoice, with the crypto you already hold: USDT/USDC on Solana, BNB Chain, Ethereum, Polygon or Arbitrum, USDC on Base or Stellar, BTC over Lightning, or native ETH, BNB, SOL or POL. No Coinbase account.",
+  "description": "Pay OpenRouter, Venice, Porkbun or any service that issues a Coinbase invoice, with the crypto you already hold: USDT/USDC on Solana, BNB Chain, Ethereum, Polygon or Arbitrum, USDC on Base or Stellar, BTC over Lightning, or native ETH, BNB, SOL or POL. No Coinbase account.",
   "license": "MIT",
   "author": "Rozo AI",
   "homepage": "https://github.com/RozoAI/rozo-checkout-skill#readme",
@@ -65,6 +65,7 @@
     "build": "node scripts/build.mjs",
     "test": "node --test test/*.test.mjs",
     "check": "npm run build && npm test",
+    "merchants:check": "node scripts/check-merchants.mjs",
     "prepack": "npm run build"
   },
   "devDependencies": {

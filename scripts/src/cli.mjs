@@ -64,6 +64,7 @@ import {
   parseAgentCheckoutArgs,
 } from './lib/agent-checkout.mjs';
 import { buildReport, classifyAttempt, isUuid, reportingEnabled, sendReport } from './lib/client-report.mjs';
+import { loadDirectory, merchantsPayload, SERVICES_JSON_URL } from './lib/merchants.mjs';
 import { runBind, runBindingStatus, runRequest, runRequestStatus, readAllStdin } from './agent-checkout.mjs';
 
 class SkillErrorLike extends Error {
@@ -1285,6 +1286,43 @@ async function cmdAgentCheckout(argv) {
 }
 
 // ---------------------------------------------------------------------------
+// merchants: read-only view of the public service directory
+
+async function cmdMerchants(opts) {
+  const payload = merchantsPayload(await loadDirectory(), opts.find);
+  if (opts.json) {
+    printJson(payload);
+    return EXIT_OK;
+  }
+  const source =
+    payload.source === 'live'
+      ? `live from ${SERVICES_JSON_URL}`
+      : `bundled list as of ${payload.snapshotAsOf} (live directory ${payload.fallbackReason || 'unavailable'})`;
+  const row = (v) => `  ${bold(v.name.padEnd(20))} ${v.site.padEnd(32)} ${dim(v.blurb)}`;
+  out();
+  if (opts.find !== undefined) {
+    if (payload.found) {
+      out(row(payload.merchant));
+      out(`  ${payload.merchant.payableWithThisCli ? green(payload.merchant.howToPay) : yellow(payload.merchant.howToPay)}`);
+    } else {
+      out(`  "${opts.find}": ${payload.message}.`);
+      out(dim('  Check with: rozo-checkout quote <coinbase-link>'));
+    }
+  } else {
+    out(`  ${bold('Pay with this CLI')} (Coinbase payment link: rozo-checkout pay <link> --with <coin>)`);
+    for (const v of payload.payableWithThisCli) out(row(v));
+    out();
+    out(`  ${bold('Pay on the web checkout')} (${payload.directoryUrl})`);
+    for (const v of payload.payOnWebCheckout) out(row(v));
+    out();
+    out(dim(`  ${payload.count} services. Coins accepted: ${payload.payWithUrl}`));
+  }
+  out(dim(`  Source: ${source}`));
+  out();
+  return EXIT_OK;
+}
+
+// ---------------------------------------------------------------------------
 
 async function main() {
   if (isAgentCheckoutArgv(process.argv.slice(2))) {
@@ -1342,6 +1380,8 @@ async function main() {
       return cmdReceipt(opts);
     case 'resume':
       return cmdResume(opts);
+    case 'merchants':
+      return cmdMerchants(opts);
     case 'pay':
       try {
         return await withReport(opts.bitrefill ? 'bitrefill' : 'coinbase', () => cmdPay(opts), {
