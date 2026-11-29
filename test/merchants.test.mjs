@@ -19,6 +19,7 @@ import {
   diffSnapshot,
   loadDirectory,
   matchMerchant,
+  resolveMerchant,
   merchantsPayload,
 } from '../scripts/src/lib/merchants.mjs';
 import { parseCliArgs, CliError } from '../scripts/src/lib/cli-args.mjs';
@@ -135,6 +136,39 @@ test('merchantsPayload: splits Coinbase (this CLI) from web checkout, and the no
   assert.match(hit.merchant.howToPay, /checkout\.rozo\.ai\/services/);
 });
 
+test('merchantsPayload --find: exact, single partial, ambiguous, short and unknown queries', () => {
+  const d = { source: 'live', merchants: SNAPSHOT };
+  const partial = merchantsPayload(d, 'unstoppable');
+  assert.equal(partial.found, true);
+  assert.equal(partial.matchType, 'partial');
+  assert.equal(partial.merchant.slug, 'unstoppabledomains');
+  assert.equal(matchMerchant(SNAPSHOT, '  Unstoppable ')?.slug, 'unstoppabledomains');
+
+  for (const q of ['Unstoppable Domains', 'unstoppabledomains.com', 'https://www.porkbun.com/checkout']) {
+    const p = merchantsPayload(d, q);
+    assert.equal(p.found, true, q);
+    assert.equal(p.matchType, 'exact', q);
+  }
+  assert.equal(merchantsPayload(d, 'https://www.porkbun.com/checkout').merchant.slug, 'porkbun');
+
+  const amb = merchantsPayload(d, 'ode');
+  assert.equal(amb.found, false);
+  assert.equal(amb.merchant, undefined);
+  assert.deepEqual(amb.candidates, ['Command Code', 'QuickNode']);
+  assert.equal(matchMerchant(SNAPSHOT, 'ode'), undefined);
+  assert.equal(resolveMerchant(SNAPSHOT, 'ode').kind, 'ambiguous');
+
+  const many = Array.from({ length: 8 }, (_, i) => ({ ...SNAPSHOT[0], slug: `shop${i}`, name: `Shop ${i}`, aliases: [] }));
+  assert.equal(merchantsPayload({ source: 'live', merchants: many }, 'shop').candidates.length, 5);
+
+  for (const q of ['un', 'Namecheap']) {
+    const p = merchantsPayload(d, q);
+    assert.equal(p.found, false, q);
+    assert.equal(p.candidates, undefined, q);
+    assert.equal(p.message, NOT_FOUND_MESSAGE, q);
+  }
+});
+
 test('parseCliArgs: merchants, --find, positional shorthand, and misuse', () => {
   assert.deepEqual(parseCliArgs(['merchants']), { command: 'merchants', json: false });
   assert.deepEqual(parseCliArgs(['merchants', '--find', 'venice.ai', '--json']), { command: 'merchants', json: true, find: 'venice.ai' });
@@ -165,6 +199,11 @@ test('built CLI: merchants --json reads live, falls back offline', async () => {
   assert.equal(q.source, 'snapshot');
   assert.equal(q.found, false);
   assert.equal(q.message, NOT_FOUND_MESSAGE);
+
+  const ud = JSON.parse((await runCli(['merchants', '--find', 'unstoppable', '--json'], { TEST_SERVICES_MODE: 'offline' })).stdout);
+  assert.equal(ud.found, true);
+  assert.equal(ud.matchType, 'partial');
+  assert.equal(ud.merchant.slug, 'unstoppabledomains');
 
   const human = await runCli(['merchants'], { TEST_SERVICES_MODE: 'offline' });
   assert.equal(human.code, 0, human.stderr);

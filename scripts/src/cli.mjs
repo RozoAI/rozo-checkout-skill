@@ -1306,7 +1306,8 @@ async function cmdMerchants(opts) {
       out(`  ${payload.merchant.payableWithThisCli ? green(payload.merchant.howToPay) : yellow(payload.merchant.howToPay)}`);
     } else {
       out(`  "${opts.find}": ${payload.message}.`);
-      out(dim('  Check with: rozo-checkout quote <coinbase-link>'));
+      if (payload.candidates) out(`  Candidates: ${payload.candidates.join(', ')}`);
+      else out(dim('  Check with: rozo-checkout quote <coinbase-link>'));
     }
   } else {
     out(`  ${bold('Pay with this CLI')} (Coinbase payment link: rozo-checkout pay <link> --with <coin>)`);

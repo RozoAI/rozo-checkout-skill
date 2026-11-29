@@ -61108,13 +61108,25 @@ function merchantView(m) {
 function host(s) {
   return (s.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").split(/[/?#]/)[0] ?? "").replace(/:\d+$/, "");
 }
-function matchMerchant(merchants, query) {
+function compact(s) {
+  return s.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+var MIN_PARTIAL_LENGTH = 3;
+var MAX_CANDIDATES = 5;
+function resolveMerchant(merchants, query) {
   const q = String(query ?? "").trim().toLowerCase();
-  if (!q) return void 0;
+  if (!q) return { kind: "none" };
   const h = host(q);
-  return merchants.find(
-    (x) => x.slug === q || x.name.toLowerCase() === q || x.aliases.some((a) => a === q || a === h) || host(x.site) === h
+  const c2 = compact(h);
+  const exact = merchants.find(
+    (x) => x.slug === q || x.name.toLowerCase() === q || x.aliases.some((a) => a === q || a === h) || host(x.site) === h || c2 !== "" && (compact(x.slug) === c2 || compact(x.name) === c2)
   );
+  if (exact) return { kind: "exact", merchant: exact };
+  if (c2.length < MIN_PARTIAL_LENGTH) return { kind: "none" };
+  const partial = merchants.filter((x) => [x.slug, x.name, ...x.aliases].some((k) => compact(k).includes(c2)));
+  if (partial.length === 1) return { kind: "partial", merchant: partial[0] };
+  if (partial.length > 1) return { kind: "ambiguous", candidates: partial.slice(0, MAX_CANDIDATES).map((m) => m.name) };
+  return { kind: "none" };
 }
 function meta(d) {
   return {
@@ -61126,8 +61138,20 @@ function meta(d) {
 }
 function merchantsPayload(d, find) {
   if (find !== void 0) {
-    const m = matchMerchant(d.merchants, find);
-    if (m) return { success: true, ...meta(d), query: find, found: true, merchant: merchantView(m) };
+    const r = resolveMerchant(d.merchants, find);
+    if (r.kind === "exact" || r.kind === "partial") {
+      return { success: true, ...meta(d), query: find, found: true, matchType: r.kind, merchant: merchantView(r.merchant) };
+    }
+    if (r.kind === "ambiguous") {
+      return {
+        success: true,
+        ...meta(d),
+        query: find,
+        found: false,
+        candidates: r.candidates,
+        message: "several services in the ROZO directory match; ask again with one of the candidates"
+      };
+    }
     return { success: true, ...meta(d), query: find, found: false, message: NOT_FOUND_MESSAGE };
   }
   const views = d.merchants.map(merchantView);
@@ -62240,7 +62264,8 @@ async function cmdMerchants(opts) {
       out(`  ${payload.merchant.payableWithThisCli ? green(payload.merchant.howToPay) : yellow(payload.merchant.howToPay)}`);
     } else {
       out(`  "${opts.find}": ${payload.message}.`);
-      out(dim("  Check with: rozo-checkout quote <coinbase-link>"));
+      if (payload.candidates) out(`  Candidates: ${payload.candidates.join(", ")}`);
+      else out(dim("  Check with: rozo-checkout quote <coinbase-link>"));
     }
   } else {
     out(`  ${bold("Pay with this CLI")} (Coinbase payment link: rozo-checkout pay <link> --with <coin>)`);
