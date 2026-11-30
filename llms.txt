@@ -1,7 +1,7 @@
 # rozo-checkout
 
-> When your agent needs to pay OpenRouter, Venice, Porkbun or any other service that
-> issues a Coinbase invoice, with the crypto you already hold. Pays a Coinbase Payment Link (payments.coinbase.com/payment-links/pl_* or
+> When your agent needs to pay OpenRouter, Venice, Porkbun or another service in the
+> ROZO directory, with the crypto you already hold. Pays a Coinbase Payment Link (payments.coinbase.com/payment-links/pl_* or
 > /payment-sessions/paymentSession_*) with BTC over Lightning, USDT/USDC on Solana,
 > BNB Chain, Ethereum, Polygon or Arbitrum, USDC on Base or Stellar, or a native coin
 > (ETH on Ethereum, Base or Arbitrum, BNB, SOL, POL). No Coinbase account, public HTTP
@@ -27,9 +27,9 @@ calls with every safety rule already enforced:
 Which services: the public list is https://checkout.rozo.ai/services.json (human page
 https://checkout.rozo.ai/services; coins per service https://checkout.rozo.ai/pay-with).
 `merchants` reads it live (falls back to a bundled copy and says so) and splits it into
-services this CLI pays (Coinbase payment link) and those paid on the web checkout
-(Stripe crypto link). A service that is not listed may still work if it issues a
-Coinbase payment link.
+services this CLI pays (payVia "cli") and those paid on the web checkout (payVia
+"web_checkout"). A service that is not listed may still work if it gives you a crypto
+payment link: paste the link into quote to check.
 
 --with accepts usdt-solana, usdc-solana, usdt-bnb, usdc-bnb, usdt-ethereum,
 usdc-ethereum, usdt-polygon, usdc-polygon, usdt-arbitrum, usdc-arbitrum, usdc-base,

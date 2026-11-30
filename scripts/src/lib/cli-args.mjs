@@ -661,12 +661,12 @@ RESUME
 MERCHANTS
   merchants lists the services in the public ROZO directory
   (https://checkout.rozo.ai/services.json, the same list the site and the MCP
-  server use), split into those this CLI pays (they issue a Coinbase payment
-  link) and those paid on the web checkout (https://checkout.rozo.ai/services).
+  server use), split into those this CLI pays (payVia "cli") and those paid
+  on the web checkout (payVia "web_checkout", https://checkout.rozo.ai/services).
   --find <name|domain> looks up one service. It only reads that public file
   (3 s timeout); when it cannot, it uses a list bundled with this version and
-  says so. A service missing from the directory may still work if it issues a
-  Coinbase payment link.
+  says so. A service missing from the directory may still work if it gives you
+  a crypto payment link: paste the link into quote to check.
 
 PRIVACY
   Each order carries an anonymous install id: a random UUID created on first
