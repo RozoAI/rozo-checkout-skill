@@ -2,7 +2,7 @@
 
 **English** | [简体中文](docs/README.zh.md) | [日本語](docs/README.ja.md) | [Español](docs/README.es.md)
 
-### When your agent needs to pay OpenRouter, Venice, Porkbun or any Coinbase invoice with the crypto you already hold
+### When your agent needs to pay OpenRouter, Venice, Porkbun or another service with the crypto you already hold
 
 OpenRouter crypto top-ups and other Coinbase-hosted invoices settle in USDC on
 Base. This skill pays them from whatever you hold instead, and it does three
@@ -21,7 +21,7 @@ things the official path cannot:
   reviews the quote and then passes `--yes`.
 
 It is not only for OpenRouter: Venice AI, Porkbun, Unstoppable Domains and
-other services that issue a Coinbase payment link are paid the same way. The
+other services in the ROZO directory are paid the same way. The
 current list lives at https://checkout.rozo.ai/services (the same public
 `services.json` the site and the ROZO Checkout MCP server read); from the CLI:
 
@@ -30,8 +30,8 @@ npx @rozoai/checkout merchants                    # services this CLI pays, and 
 npx @rozoai/checkout merchants --find porkbun.com # one service
 ```
 
-A service missing from the list may still work if it issues a
-`payments.coinbase.com` link: `quote` it to find out. Coins accepted per
+A service missing from the list may still work if it gives you a crypto
+payment link (a `payments.coinbase.com` link): `quote` it to find out. Coins accepted per
 service: https://checkout.rozo.ai/pay-with.
 
 Before you pay, know two things:
@@ -609,6 +609,16 @@ The full list of what this refuses to do, and why, is in
 
 ## Changelog
 
+- **0.1.30**: `merchants` output names payment processors less. Breaking for
+  the 1-day-old JSON: the raw `rails` array is gone; each service has
+  `payVia` (`"cli"` or `"web_checkout"`) next to `payableWithThisCli`. The link
+  format this CLI takes is named once per output, in the how-to line; web
+  checkout services say "Paid on the web: open
+  https://checkout.rozo.ai/services/<slug> and paste the payment link the
+  service gives you." "No extra account needed." is one top-level note. The
+  not-found answer is "not in the ROZO directory; a service that gives you a
+  crypto payment link may still work, paste the link to check". Bundled
+  snapshot blurbs match the live directory again.
 - **0.1.29**: `merchants --find` matches partial names. Exact slug, name,
   alias or domain wins; otherwise a query of at least 3 letters or digits that
   matches exactly one service returns it with `matchType: "partial"` (e.g.
@@ -617,7 +627,7 @@ The full list of what this refuses to do, and why, is in
 - **0.1.28**: new read-only `merchants [--find <name|domain>] [--json]`
   command: lists the services in the public ROZO directory
   (https://checkout.rozo.ai/services.json), split into those this CLI pays
-  (Coinbase payment link) and those paid on the web checkout. Reads the file
+  and those paid on the web checkout. Reads the file
   live with a 3 s timeout and a 256 KiB cap, validates every entry, and falls
   back to a bundled copy, saying which source it used.
 - **0.1.27**: native ETH (Ethereum, Base, Arbitrum), BNB and SOL now take

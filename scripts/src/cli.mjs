@@ -64,7 +64,7 @@ import {
   parseAgentCheckoutArgs,
 } from './lib/agent-checkout.mjs';
 import { buildReport, classifyAttempt, isUuid, reportingEnabled, sendReport } from './lib/client-report.mjs';
-import { loadDirectory, merchantsPayload, SERVICES_JSON_URL } from './lib/merchants.mjs';
+import { loadDirectory, merchantsPayload, NO_EXTRA_ACCOUNT, PAY_HERE_HOW_TO, SERVICES_JSON_URL } from './lib/merchants.mjs';
 import { runBind, runBindingStatus, runRequest, runRequestStatus, readAllStdin } from './agent-checkout.mjs';
 
 class SkillErrorLike extends Error {
@@ -1307,16 +1307,18 @@ async function cmdMerchants(opts) {
     } else {
       out(`  "${opts.find}": ${payload.message}.`);
       if (payload.candidates) out(`  Candidates: ${payload.candidates.join(', ')}`);
-      else out(dim('  Check with: rozo-checkout quote <coinbase-link>'));
+      else out(dim('  Check with: rozo-checkout quote <payment-link>'));
     }
   } else {
-    out(`  ${bold('Pay with this CLI')} (Coinbase payment link: rozo-checkout pay <link> --with <coin>)`);
+    out(`  ${bold('Pay with this CLI')}`);
+    out(dim(`  ${PAY_HERE_HOW_TO}`));
     for (const v of payload.payableWithThisCli) out(row(v));
     out();
-    out(`  ${bold('Pay on the web checkout')} (${payload.directoryUrl})`);
+    out(`  ${bold('Pay on the web checkout')}`);
+    out(dim(`  Open ${payload.directoryUrl}/<slug> and paste the payment link the service gives you.`));
     for (const v of payload.payOnWebCheckout) out(row(v));
     out();
-    out(dim(`  ${payload.count} services. Coins accepted: ${payload.payWithUrl}`));
+    out(dim(`  ${payload.count} services. ${NO_EXTRA_ACCOUNT} Coins accepted: ${payload.payWithUrl}`));
   }
   out(dim(`  Source: ${source}`));
   out();

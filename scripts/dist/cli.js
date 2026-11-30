@@ -42644,12 +42644,12 @@ RESUME
 MERCHANTS
   merchants lists the services in the public ROZO directory
   (https://checkout.rozo.ai/services.json, the same list the site and the MCP
-  server use), split into those this CLI pays (they issue a Coinbase payment
-  link) and those paid on the web checkout (https://checkout.rozo.ai/services).
+  server use), split into those this CLI pays (payVia "cli") and those paid
+  on the web checkout (payVia "web_checkout", https://checkout.rozo.ai/services).
   --find <name|domain> looks up one service. It only reads that public file
   (3 s timeout); when it cannot, it uses a list bundled with this version and
-  says so. A service missing from the directory may still work if it issues a
-  Coinbase payment link.
+  says so. A service missing from the directory may still work if it gives you
+  a crypto payment link: paste the link into quote to check.
 
 PRIVACY
   Each order carries an anonymous install id: a random UUID created on first
@@ -60958,20 +60958,26 @@ var SNAPSHOT_AS_OF = "2026-11-30";
 var FETCH_TIMEOUT_MS = 3e3;
 var MAX_BODY_BYTES = 256 * 1024;
 var MAX_ENTRIES = 200;
-var NOT_FOUND_MESSAGE = "not in the ROZO directory; any service that issues a Coinbase payment link may still work";
+var NOT_FOUND_MESSAGE = "not in the ROZO directory; a service that gives you a crypto payment link may still work, paste the link to check";
+var PAY_HERE_HOW_TO = "Paste the service's payment link (a payments.coinbase.com link) into: rozo-checkout pay <link> --with <coin>";
+var PAY_HERE_SHORT = "Paste the service's payment link into: rozo-checkout pay <link> --with <coin>";
+var NO_EXTRA_ACCOUNT = "No extra account needed.";
+function webCheckoutHowTo(slug) {
+  return `Paid on the web: open ${DIRECTORY_URL}/${slug} and paste the payment link the service gives you.`;
+}
 var SNAPSHOT = Object.freeze([
-  { slug: "openrouter", name: "OpenRouter", site: "https://openrouter.ai", blurb: "AI model gateway \u2014 one API for every LLM.", rails: ["coinbase"], category: "Model provider", aliases: [] },
-  { slug: "venice", name: "Venice AI", site: "https://venice.ai", blurb: "Private, uncensored AI \u2014 no logins, no tracking.", rails: ["coinbase"], category: "Model provider", aliases: ["venice.ai"] },
+  { slug: "openrouter", name: "OpenRouter", site: "https://openrouter.ai", blurb: "AI model gateway: one API for every LLM.", rails: ["coinbase"], category: "Model provider", aliases: [] },
+  { slug: "venice", name: "Venice AI", site: "https://venice.ai", blurb: "Private, uncensored AI. No logins, no tracking.", rails: ["coinbase"], category: "Model provider", aliases: ["venice.ai"] },
   { slug: "fal", name: "fal.ai", site: "https://fal.ai", blurb: "Generative media APIs: image, video, audio and 3D models.", rails: ["stripe"], category: "Model provider", aliases: ["fal.ai"] },
   { slug: "commandcode", name: "Command Code", site: "https://commandcode.ai", blurb: "The best coding agent for open models.", rails: ["stripe"], category: "Model provider", aliases: ["commandcode.ai"] },
-  { slug: "porkbun", name: "Porkbun", site: "https://porkbun.com", blurb: "Domain registrar \u2014 domains, hosting, SSL and email.", rails: ["coinbase"], category: null, aliases: ["porkbun.com"] },
+  { slug: "porkbun", name: "Porkbun", site: "https://porkbun.com", blurb: "Domain registrar: domains, hosting, SSL and email.", rails: ["coinbase"], category: null, aliases: ["porkbun.com"] },
   { slug: "alchemy", name: "Alchemy", site: "https://www.alchemy.com", blurb: "Web3 developer platform: RPC nodes, APIs and SDKs.", rails: ["stripe"], category: null, aliases: ["alchemy.com"] },
-  { slug: "quicknode", name: "QuickNode", site: "https://www.quicknode.com", blurb: "Blockchain infrastructure \u2014 RPC nodes and APIs.", rails: ["coinbase"], category: null, aliases: [] },
+  { slug: "quicknode", name: "QuickNode", site: "https://www.quicknode.com", blurb: "Blockchain infrastructure: RPC nodes and APIs.", rails: ["coinbase"], category: null, aliases: [] },
   { slug: "llmgateway", name: "LLM Gateway", site: "https://llmgateway.io", blurb: "Open-source LLM API gateway with prepaid credits for 200+ models.", rails: ["stripe"], category: "Model provider", aliases: ["llmgateway.io"] },
-  { slug: "asksurf", name: "AskSurf", site: "https://asksurf.ai", blurb: "AI crypto research \u2014 real-time market intelligence and signals.", rails: ["coinbase"], category: "Model provider", aliases: ["asksurf.ai"] },
+  { slug: "asksurf", name: "AskSurf", site: "https://asksurf.ai", blurb: "AI crypto research: real-time market intelligence and signals.", rails: ["coinbase"], category: "Model provider", aliases: ["asksurf.ai"] },
   { slug: "koinly", name: "Koinly", site: "https://koinly.io", blurb: "Crypto tax and portfolio tracking, done automatically.", rails: ["coinbase"], category: null, aliases: ["koinly.io"] },
-  { slug: "compassmining", name: "Compass Mining", site: "https://compassmining.io", blurb: "Bitcoin mining hardware \u2014 hosting and colocation.", rails: ["coinbase"], category: null, aliases: [] },
-  { slug: "interserver", name: "InterServer", site: "https://www.interserver.net", blurb: "US web hosting, VPS and dedicated servers \u2014 from $3/mo.", rails: ["coinbase"], category: null, aliases: ["interserver.net"] },
+  { slug: "compassmining", name: "Compass Mining", site: "https://compassmining.io", blurb: "Bitcoin mining hardware, hosting and colocation.", rails: ["coinbase"], category: null, aliases: [] },
+  { slug: "interserver", name: "InterServer", site: "https://www.interserver.net", blurb: "US web hosting, VPS and dedicated servers, from $3/mo.", rails: ["coinbase"], category: null, aliases: ["interserver.net"] },
   { slug: "unstoppabledomains", name: "Unstoppable Domains", site: "https://unstoppabledomains.com", blurb: "Web3 domain names you buy once and own in your wallet.", rails: ["coinbase"], category: null, aliases: ["unstoppabledomains.com"] }
 ].map((m) => Object.freeze({ ...m, rails: Object.freeze(m.rails), aliases: Object.freeze(m.aliases) })));
 var CTRL = /[\u0000-\u001f\u007f-\u009f<>]/;
@@ -61088,21 +61094,20 @@ async function loadDirectory({ fetchImpl = globalThis.fetch, timeoutMs = FETCH_T
   }
   return { source: "snapshot", snapshotAsOf: SNAPSHOT_AS_OF, reason, merchants: SNAPSHOT };
 }
-function isPayableHere(m) {
-  return m.rails.includes("coinbase");
+function payVia(m) {
+  return m.rails.includes("coinbase") ? "cli" : "web_checkout";
 }
-function merchantView(m) {
-  const here = isPayableHere(m);
-  const kind = m.rails.includes("stripe") ? "a Stripe crypto payment link" : "a crypto payment link";
+function merchantView(m, withLinkFormat = true) {
+  const via = payVia(m);
   return {
     slug: m.slug,
     name: m.name,
     site: m.site,
     blurb: m.blurb,
     category: m.category,
-    rails: [...m.rails],
-    payableWithThisCli: here,
-    howToPay: here ? `${m.name} issues a Coinbase payment link. Run: rozo-checkout pay <link> --with <coin>` : `${m.name} issues ${kind}. This CLI pays Coinbase links only; pay it on ${DIRECTORY_URL}`
+    payVia: via,
+    payableWithThisCli: via === "cli",
+    howToPay: via === "cli" ? withLinkFormat ? PAY_HERE_HOW_TO : PAY_HERE_SHORT : webCheckoutHowTo(m.slug)
   };
 }
 function host(s) {
@@ -61140,7 +61145,15 @@ function merchantsPayload(d, find) {
   if (find !== void 0) {
     const r = resolveMerchant(d.merchants, find);
     if (r.kind === "exact" || r.kind === "partial") {
-      return { success: true, ...meta(d), query: find, found: true, matchType: r.kind, merchant: merchantView(r.merchant) };
+      return {
+        success: true,
+        ...meta(d),
+        query: find,
+        found: true,
+        matchType: r.kind,
+        merchant: merchantView(r.merchant),
+        notes: NO_EXTRA_ACCOUNT
+      };
     }
     if (r.kind === "ambiguous") {
       return {
@@ -61154,11 +61167,13 @@ function merchantsPayload(d, find) {
     }
     return { success: true, ...meta(d), query: find, found: false, message: NOT_FOUND_MESSAGE };
   }
-  const views = d.merchants.map(merchantView);
+  const views = d.merchants.map((m) => merchantView(m, false));
   return {
     success: true,
     ...meta(d),
     count: views.length,
+    howToPay: `payVia "cli": ${PAY_HERE_HOW_TO}. payVia "web_checkout": paid on the web page in each entry's howToPay.`,
+    notes: NO_EXTRA_ACCOUNT,
     payableWithThisCli: views.filter((v) => v.payableWithThisCli),
     payOnWebCheckout: views.filter((v) => !v.payableWithThisCli)
   };
@@ -62265,16 +62280,18 @@ async function cmdMerchants(opts) {
     } else {
       out(`  "${opts.find}": ${payload.message}.`);
       if (payload.candidates) out(`  Candidates: ${payload.candidates.join(", ")}`);
-      else out(dim("  Check with: rozo-checkout quote <coinbase-link>"));
+      else out(dim("  Check with: rozo-checkout quote <payment-link>"));
     }
   } else {
-    out(`  ${bold("Pay with this CLI")} (Coinbase payment link: rozo-checkout pay <link> --with <coin>)`);
+    out(`  ${bold("Pay with this CLI")}`);
+    out(dim(`  ${PAY_HERE_HOW_TO}`));
     for (const v of payload.payableWithThisCli) out(row(v));
     out();
-    out(`  ${bold("Pay on the web checkout")} (${payload.directoryUrl})`);
+    out(`  ${bold("Pay on the web checkout")}`);
+    out(dim(`  Open ${payload.directoryUrl}/<slug> and paste the payment link the service gives you.`));
     for (const v of payload.payOnWebCheckout) out(row(v));
     out();
-    out(dim(`  ${payload.count} services. Coins accepted: ${payload.payWithUrl}`));
+    out(dim(`  ${payload.count} services. ${NO_EXTRA_ACCOUNT} Coins accepted: ${payload.payWithUrl}`));
   }
   out(dim(`  Source: ${source}`));
   out();

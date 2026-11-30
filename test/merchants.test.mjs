@@ -116,8 +116,9 @@ test('merchantsPayload: splits Coinbase (this CLI) from web checkout, and the no
   const d = { source: 'live', merchants: SNAPSHOT };
   const p = merchantsPayload(d);
   assert.equal(p.count, SNAPSHOT.length);
-  assert.ok(p.payableWithThisCli.every((v) => v.rails.includes('coinbase')));
-  assert.ok(p.payOnWebCheckout.every((v) => !v.rails.includes('coinbase')));
+  assert.ok(p.payableWithThisCli.every((v) => v.payVia === 'cli' && !('rails' in v)));
+  assert.ok(p.payOnWebCheckout.every((v) => v.payVia === 'web_checkout' && !('rails' in v)));
+  assert.equal(p.notes, 'No extra account needed.');
   assert.equal(p.payableWithThisCli.length + p.payOnWebCheckout.length, SNAPSHOT.length);
   assert.ok(p.payOnWebCheckout.some((v) => v.slug === 'fal'));
   assert.equal(p.directoryUrl, 'https://checkout.rozo.ai/services');
@@ -126,14 +127,29 @@ test('merchantsPayload: splits Coinbase (this CLI) from web checkout, and the no
   const miss = merchantsPayload({ source: 'snapshot', reason: 'timeout', merchants: SNAPSHOT }, 'nope.example');
   assert.equal(miss.found, false);
   assert.equal(miss.message, NOT_FOUND_MESSAGE);
-  assert.equal(miss.message, 'not in the ROZO directory; any service that issues a Coinbase payment link may still work');
+  assert.equal(miss.message, 'not in the ROZO directory; a service that gives you a crypto payment link may still work, paste the link to check');
   assert.equal(miss.fallbackReason, 'timeout');
   assert.ok(miss.snapshotAsOf);
 
   const hit = merchantsPayload(d, 'fal.ai');
   assert.equal(hit.found, true);
   assert.equal(hit.merchant.payableWithThisCli, false);
-  assert.match(hit.merchant.howToPay, /checkout\.rozo\.ai\/services/);
+  assert.equal(hit.merchant.howToPay, 'Paid on the web: open https://checkout.rozo.ai/services/fal and paste the payment link the service gives you.');
+  assert.equal(merchantsPayload(d, 'porkbun').merchant.howToPay, "Paste the service's payment link (a payments.coinbase.com link) into: rozo-checkout pay <link> --with <coin>");
+});
+
+const brandCount = (s, re) => (s.match(re) ?? []).length;
+function assertBrandRule(text, label) {
+  assert.ok(brandCount(text, /coinbase/gi) <= 1, `${label}: more than one Coinbase mention\n${text}`);
+  assert.ok(brandCount(text, /stripe/gi) <= 1, `${label}: more than one Stripe mention\n${text}`);
+  assert.ok(!text.includes('"rails"'), `${label}: rails key present`);
+}
+
+test('merchantsPayload: at most one Coinbase and one Stripe mention, no rails key', () => {
+  const d = { source: 'snapshot', reason: 'timeout', merchants: SNAPSHOT };
+  for (const q of [undefined, 'unstoppable', 'fal', 'porkbun', 'Namecheap', 'ode']) {
+    assertBrandRule(JSON.stringify(merchantsPayload(d, q)), String(q));
+  }
 });
 
 test('merchantsPayload --find: exact, single partial, ambiguous, short and unknown queries', () => {
@@ -210,4 +226,13 @@ test('built CLI: merchants --json reads live, falls back offline', async () => {
   assert.match(human.stdout, /Pay with this CLI/);
   assert.match(human.stdout, /Pay on the web checkout/);
   assert.match(human.stdout, /Source: bundled list as of/);
+});
+
+test('built CLI: merchants outputs obey the brand rule (plain and --json)', async () => {
+  const env = { TEST_SERVICES_MODE: 'ok', TEST_SERVICES_BODY: JSON.stringify(LIVE) };
+  for (const args of [['merchants'], ['merchants', '--json'], ['merchants', '--find', 'unstoppable'], ['merchants', '--find', 'unstoppable', '--json'], ['merchants', '--find', 'fal'], ['merchants', '--find', 'nope.example', '--json']]) {
+    const r = await runCli(args, env);
+    assert.equal(r.code, 0, r.stderr);
+    assertBrandRule(r.stdout, args.join(' '));
+  }
 });

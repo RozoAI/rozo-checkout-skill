@@ -2,7 +2,7 @@
 name: rozo-checkout
 description: >
   Use when an agent needs to pay OpenRouter, Venice, Porkbun or any other
-  service that issues a Coinbase invoice, with the crypto it already holds: USDT/USDC on Solana, BNB Chain, Ethereum, Polygon or
+  service that gives a payments.coinbase.com payment link, with the crypto it already holds: USDT/USDC on Solana, BNB Chain, Ethereum, Polygon or
   Arbitrum, USDC on Base or Stellar, BTC over Lightning, or a native coin (ETH
   on Ethereum, Base or Arbitrum, BNB, SOL, POL), with no Coinbase account. A
   bridge creates a one-time deposit order for that coin, then a funder wallet
@@ -135,8 +135,8 @@ and explain; do not proceed.
 
 ## Which services can be paid
 
-Not only OpenRouter: any service whose checkout issues a Coinbase payment link
-works the same way (for example Venice AI, Porkbun or Unstoppable Domains). The
+Not only OpenRouter: other services in the ROZO directory work the same way
+(for example Venice AI, Porkbun or Unstoppable Domains). The
 list of known services is public and kept in one place,
 https://checkout.rozo.ai/services.json, which the site, the ROZO Checkout MCP
 server and this CLI all read. Do not answer from memory; ask the CLI:
@@ -149,11 +149,13 @@ npx @rozoai/checkout merchants --find venice.ai --json  # one service, by name o
 It is read-only (no order, no key). The output says `source: "live"` or, when
 the file cannot be read within 3 seconds, `source: "snapshot"` with the date of
 the list bundled in this version. Services are split into
-`payableWithThisCli` (Coinbase payment link: use `pay`) and
-`payOnWebCheckout` (they issue a Stripe crypto link, which this CLI cannot pay:
-send the user to https://checkout.rozo.ai/services). For a service that is not
-listed, the answer is "not in the ROZO directory; any service that issues a
-Coinbase payment link may still work": run `quote` on its link to find out.
+`payableWithThisCli` (`payVia: "cli"`: paste the service's payment link, a
+payments.coinbase.com link, into `pay`) and `payOnWebCheckout`
+(`payVia: "web_checkout"`: this CLI cannot pay it; send the user to
+https://checkout.rozo.ai/services/<slug> to paste the payment link there). For
+a service that is not listed, the answer is "not in the ROZO directory; a
+service that gives you a crypto payment link may still work, paste the link to
+check": run `quote` on its link to find out.
 Coins accepted per service: https://checkout.rozo.ai/pay-with.
 
 ## Bitrefill invoice
