@@ -76,6 +76,17 @@ test('redemption requires explicit opt-in and writes only to an exclusive mode-6
     await rm(folder, { recursive: true, force: true });
   }
 });
+test('lost claim response gives an order-scoped recovery message without repeating the claim', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gift-lost-'));
+  const m = mock({ body: { orderId: 'order1', status: 'ready', viewUrl: claimUrl } });
+  try {
+    await assert.rejects(runManagedGift(['reveal', 'order1', '--output', join(dir, 'out'), '--confirm'], m),
+      err => err.code === 'GIFT_REVEAL_UNCONFIRMED' && err.message.includes('order1') && !err.message.includes('token'));
+    assert.equal(m.calls.filter(call => call.options.method === 'POST').length, 1);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 test('CLI distribution routes a gift request to the owner-only managed workflow', () => {
   const output = execFileSync(process.execPath, ['scripts/dist/cli.js', 'gift', '--help'], { encoding: 'utf8' });
   assert.match(JSON.parse(output).help, /gift quote/);

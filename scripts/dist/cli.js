@@ -55463,6 +55463,11 @@ async function runManagedGift(argv, { env = process.env, request: request2 = fet
     if (!data?.redemption || typeof data.redemption !== "object" || Array.isArray(data.redemption)) invalidResponse();
     await output.writeFile(JSON.stringify(data.redemption) + "\n");
     await output.sync();
+  } catch {
+    throw new SkillError(
+      "GIFT_REVEAL_UNCONFIRMED",
+      "The one-time claim may have been consumed. Check the private file and order status. If the file is empty or incomplete, contact Rozo support with order ID " + orderId + ". Keep the file private."
+    );
   } finally {
     await output.close();
   }
