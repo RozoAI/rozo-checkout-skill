@@ -137,3 +137,18 @@ test('gift intents clarify before an authenticated lookup and only present verif
   await assert.rejects(runManagedGift(['intent', 'Netflix 礼品卡', ...flags],
     mock({ body: { products: [{ productId: 'netflix-example', currency: 'USD' }] } })), { code: 'GIFT_INVALID_RESPONSE' });
 });
+
+test('Singapore GrabFood reports verified SGD face currency without presenting a quote', async () => {
+  const row = { productId: 'grabfood-singapore', country: 'SG', unsupportedFaceCurrency: 'SGD' };
+  for (const brand of ['GrabFood', 'Grab Food', 'Grab-Food']) {
+    const m = mock({ body: { products: [], unsupportedProducts: [row,
+      { ...row, productId: 'grabmart-singapore' }, { ...row, productId: 'grab-transport-singapore' }] } });
+    const result = await runManagedGift(['intent', brand, '--country', 'SG', '--face-value', '20', '--currency', 'SGD'], m);
+    assert.deepEqual(result, { status: 'unsupported_face_currency', products: [], unsupportedProducts: [row] });
+    assert.equal(m.calls.length, 1);
+    assert.equal(m.calls[0].options.method, 'GET');
+    const q = new URL(m.calls[0].url).searchParams;
+    assert.equal(q.get('faceCurrency'), 'SGD');
+    assert.equal(q.has('valueUsd'), false);
+  }
+});

@@ -171,14 +171,17 @@ flow below when the user already has an invoice to pay.
 1. For a gift purchase intent such as “Netflix 礼品卡” or “Grab Food 礼品卡”,
    ask which country the card must work in and what face value and currency the
    buyer wants. Ask only for missing details and never infer country from language
-   or billing identity. The current Router supports USD face values only. If
-   another currency is requested, explain that limitation without converting it.
+   or billing identity. The current Router supports USD face values only. Keep the requested
+   face currency separate from the Base USDC settlement asset.
    Pass the brand (e.g. `netflix` or `grab food`), the buyer's ISO 2-letter
-   country code and their original USD amount to
-   `rozo-checkout gift intent <brand> --country <ISO2> --value-usd <amount>`.
+   country code and their original face amount and currency to
+   `rozo-checkout gift intent <brand> --country <ISO2> --face-value <amount> --currency <ISO3>`.
    With missing fields the command gives a local clarification without credentials.
    With complete fields it requires this buyer's credential and searches the
    configured catalog, checking the provider's region, stock and denomination.
+   For `unsupported_face_currency`, identify the matched regional product and
+   its reported face currency. It cannot be quoted or purchased through this
+   flow. Stop before creating any invoice. Do not convert the amount.
    For `no_match`, explain that no configured card matches and stop. For
    `confirm_product`, show the returned SKU(s), country and face value. Ask the
    buyer to select one and confirm reserving an unpaid invoice before quoting.

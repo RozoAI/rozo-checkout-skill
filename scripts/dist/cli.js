@@ -55358,7 +55358,7 @@ var PREFIX = "/v1/bitrefill/managed";
 var ID = /^[A-Za-z0-9_-]{1,100}$/;
 var UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 var GIFT_HELP = `Managed gift cards (allowlisted buyers)
-  gift intent <brand-or-request> [--country <ISO2>] [--value-usd <faceValue>]
+  gift intent <brand-or-request> [--country <ISO2>] [--face-value <amount> --currency <ISO3>]
   gift search <name>
   gift quote <productId> <faceValueUsd> --request-id <uuid>
   gift order <quoteId> --with <token-chain> --confirm
@@ -55399,7 +55399,7 @@ async function runManagedGift(argv, { env = process.env, request: request2 = fet
   if (argv.length === 0 || argv.includes("--help")) return { help: GIFT_HELP };
   const [command, ...args] = argv;
   const actions = {
-    intent: ["country", "value-usd"],
+    intent: ["country", "value-usd", "face-value", "currency"],
     search: [],
     quote: ["request-id"],
     order: ["with", "confirm"],
@@ -55413,12 +55413,16 @@ async function runManagedGift(argv, { env = process.env, request: request2 = fet
   if (positionals.length !== (command === "quote" ? 2 : 1)) invalid(GIFT_HELP);
   const [target, valueUsd] = positionals;
   if (["search", "intent"].includes(command) ? !target.trim() || target.length > 100 : !validId(target)) invalid(GIFT_HELP);
-  let intentQuery;
+  let intentQuery, faceValue, faceCurrency;
   if (command === "intent") {
-    const country = values.country, face = values["value-usd"];
+    const country = values.country;
+    if (values["value-usd"] !== void 0 && (values.currency !== void 0 || values["face-value"] !== void 0)) invalid(GIFT_HELP);
+    faceValue = values["value-usd"] ?? values["face-value"];
+    faceCurrency = values["value-usd"] === void 0 ? values.currency : "USD";
+    if (faceCurrency !== void 0 && !/^[A-Z]{3}$/.test(faceCurrency)) invalid(GIFT_HELP);
     if (country !== void 0 && !/^[A-Z]{2}$/.test(country)) invalid(GIFT_HELP);
-    if (face !== void 0 && (!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,2})?$/.test(face) || Number(face) <= 0)) invalid(GIFT_HELP);
-    const missing = [...!country ? ["country"] : [], ...!face ? ["faceValueAndCurrency"] : []];
+    if (faceValue !== void 0 && (!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,2})?$/.test(faceValue) || Number(faceValue) <= 0)) invalid(GIFT_HELP);
+    const missing = [...!country ? ["country"] : [], ...!faceValue || !faceCurrency ? ["faceValueAndCurrency"] : []];
     if (missing.length) return { status: "clarify", missing };
     const netflix = /netflix/i.test(target), grabFood = /grab[ -]*food/i.test(target);
     if (netflix && grabFood) invalid("Choose one brand per gift request.");
@@ -55451,15 +55455,23 @@ async function runManagedGift(argv, { env = process.env, request: request2 = fet
     return (await requestOk(...args2)).json().catch(invalidResponse);
   }
   if (command === "intent") {
-    const country = values.country, valueUsd2 = values["value-usd"];
-    const params = new URLSearchParams({ q: intentQuery, country, valueUsd: valueUsd2 });
+    const country = values.country;
+    const params = new URLSearchParams({ q: intentQuery, country, faceValue, faceCurrency });
     const data = await api("/products?" + params);
     if (!Array.isArray(data?.products)) invalidResponse();
+    const brandMatches = (row) => intentQuery !== "grab food" || /^grab[ _-]*food(?:[ _-]|$)/i.test(row.productId);
     const products = data.products.map((row) => {
-      if (!validId(row?.productId) || row.currency !== "USD" || row.country !== country || row.valueUsd !== valueUsd2) invalidResponse();
-      return { productId: row.productId, country, currency: "USD", valueUsd: valueUsd2 };
-    }).filter((row) => !/grab[ -]*food/i.test(target) || /grab[-_ ]*food/i.test(row.productId));
-    return { status: products.length ? "confirm_product" : "no_match", products };
+      if (!validId(row?.productId) || faceCurrency !== "USD" || row.currency !== "USD" || row.country !== country || row.valueUsd !== faceValue) invalidResponse();
+      return { productId: row.productId, country, currency: "USD", valueUsd: faceValue };
+    }).filter(brandMatches);
+    const unsupported = data.unsupportedProducts ?? [];
+    if (!Array.isArray(unsupported)) invalidResponse();
+    const unsupportedProducts = unsupported.map((row) => {
+      if (!validId(row?.productId) || row.country !== country || typeof row.unsupportedFaceCurrency !== "string" || !/^[A-Z]{3}$/.test(row.unsupportedFaceCurrency) || row.unsupportedFaceCurrency === "USD") invalidResponse();
+      return { productId: row.productId, country, unsupportedFaceCurrency: row.unsupportedFaceCurrency };
+    }).filter(brandMatches);
+    if (!products.length && unsupportedProducts.length) return { status: "unsupported_face_currency", products, unsupportedProducts };
+    return { status: products.length ? "confirm_product" : "no_match", products, ...unsupportedProducts.length ? { unsupportedProducts } : {} };
   }
   if (command === "search") {
     const data = await api("/products?q=" + encodeURIComponent(target));
