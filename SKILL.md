@@ -20,6 +20,7 @@ description: >
   Base only (Solana payment leg is coming later). To see which services are
   known to work: "which services can I pay", "can I pay <service>", or
   `rozo-checkout merchants [--find <name|domain>]`.
+  Also recognize CoinGate and Namecheap BTCPay invoice links for read-only inspection.
 metadata:
   version: 1.2.0
 
@@ -64,6 +65,19 @@ metadata:
 ---
 
 # Pay a Coinbase Payment Link with Stellar, Solana, BNB Chain, Bitcoin and more
+
+## CoinGate and Namecheap BTCPay invoice inspection
+
+For a CoinGate hosted invoice on `pay.coingate.com/invoice/` or a Namecheap
+BTCPay invoice on `btcpay.namecheap.com/i/` or `/invoice?id=`, POST the URL
+in a JSON `url` field to
+`https://apiserver.mpprouter.dev/v1/services/rozo-agent-api/invoice-details`.
+Keep the URL out of logs. Only summarize the invoice if the response identifies
+the expected provider and returns `payable: false`. Show the original currency
+and face value separately from the crypto amount due and reported fee. Keep
+missing fields unknown. If access is restricted, the endpoint returns 429, or
+the adapter is unavailable, explain that result and stop. This inspection ends
+before payment, including quote creation, signing or submitting a transaction.
 
 ## What this is
 
