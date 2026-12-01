@@ -74,7 +74,7 @@ export async function runManagedGift(argv, { env = process.env, request = fetch 
 
   const key = env.ROZO_BITREFILL_OWNER_KEY;
   if (!key) throw new SkillError('GIFT_OWNER_AUTH_REQUIRED', 'This buyer needs an allowlisted owner credential.');
-  async function api(path, method = 'GET', body, extra = {}) {
+  async function requestOk(path, method = 'GET', body, extra = {}) {
     let response;
     try {
       response = await request(ORIGIN + PREFIX + path, {
@@ -92,7 +92,10 @@ export async function runManagedGift(argv, { env = process.env, request = fetch 
       const safe = typeof code === 'string' && /^[A-Z][A-Z0-9_]{1,63}$/.test(code);
       throw new SkillError(safe ? code : 'GIFT_REQUEST_FAILED', 'Managed checkout returned HTTP ' + response.status + '.');
     }
-    return response.json().catch(invalidResponse);
+    return response;
+  }
+  async function api(...args) {
+    return (await requestOk(...args)).json().catch(invalidResponse);
   }
 
   if (command === 'search') {
@@ -135,8 +138,15 @@ export async function runManagedGift(argv, { env = process.env, request = fetch 
   // Never print the merchant code, PIN, link or response body.
   const output = await open(values.output, 'wx', 0o600);
   try {
-    const data = await api(viewUrl.slice((ORIGIN + PREFIX).length), 'POST', {});
-    if (!data?.redemption || typeof data.redemption !== 'object' || Array.isArray(data.redemption)) invalidResponse();
+    const response = await requestOk(viewUrl.slice((ORIGIN + PREFIX).length), 'POST', {});
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    let data;
+    try { data = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* Preserve an unrecognized claim below. */ }
+    if (!data?.redemption || typeof data.redemption !== 'object' || Array.isArray(data.redemption)) {
+      await output.writeFile(bytes);
+      await output.sync();
+      invalidResponse();
+    }
     await output.writeFile(JSON.stringify(data.redemption) + '\n');
     await output.sync();
   } catch {

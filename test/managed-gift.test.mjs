@@ -76,6 +76,18 @@ test('redemption requires explicit opt-in and writes only to an exclusive mode-6
     await rm(folder, { recursive: true, force: true });
   }
 });
+test('keeps an unrecognized successful claim private for recovery', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gift-recovery-'));
+  try {
+    const file = join(dir, 'claim');
+    const changed = { delivery: { message: 'fixture' } };
+    const m = mock({ body: { orderId: 'order1', status: 'ready', viewUrl: claimUrl } }, { body: changed });
+    await assert.rejects(runManagedGift(['reveal', 'order1', '--output', file, '--confirm'], m), { code: 'GIFT_REVEAL_UNCONFIRMED' });
+    assert.equal(m.calls.filter(call => call.options.method === 'POST').length, 1);
+    assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), changed);
+    assert.equal((await stat(file)).mode & 0o777, 0o600);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
 test('lost claim response gives an order-scoped recovery message without repeating the claim', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'gift-lost-'));
   const m = mock({ body: { orderId: 'order1', status: 'ready', viewUrl: claimUrl } });
