@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { runManagedGift } from '../scripts/src/managed-gift.mjs';
+
+const prefix = 'https://apiserver.mpprouter.dev/v1/bitrefill/managed';
+const buyer = { ROZO_BITREFILL_OWNER_KEY: 'local-test-buyer' };
+const requestId = '26f5c6bc-1e79-4897-8bde-6c9b013b59ad';
+const expiresAt = '2099-01-01T00:00:00.000Z';
+const claimUrl = prefix + '/orders/order1/view/token';
+function mock(...fixtures) {
+  const calls = [];
+  async function request(url, options) {
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.headers.Authorization, 'Bearer local-test-buyer');
+    assert.ok(url.startsWith(prefix + '/'));
+    calls.push({ url, options });
+    const next = fixtures.shift();
+    assert.ok(next, 'unexpected network call');
+    return Response.json(next.body, { status: next.status || 200 });
+  }
+  return { calls, request, env: buyer };
+}
+test('search, reserve a quote and obtain the hosted deposit page after confirmation', async () => {
+  const m = mock(
+    { body: { products: [{ productId: 'steam-usa', currency: 'USD', internal: 'hidden' }] } },
+    { body: { quoteId: 'order1', productId: 'steam-usa', valueUsd: '20', invoiceAmount: '20.10',
+      fee: '0.20', total: '20.30', expiresAt } },
+    { body: { orderId: 'order1', status: 'awaiting_payment', paymentUrl: prefix + '/pay/token',
+      source: { upstream: 'hidden' }, expiresAt } },
+  );
+  assert.deepEqual(await runManagedGift(['search', 'steam'], m), {
+    products: [{ productId: 'steam-usa', currency: 'USD' }],
+  });
+  const quote = await runManagedGift(['quote', 'steam-usa', '20', '--request-id', requestId], m);
+  assert.equal(quote.total, '20.30');
+  assert.equal(m.calls[1].options.headers['Idempotency-Key'], requestId);
+  assert.deepEqual(JSON.parse(m.calls[1].options.body), { productId: 'steam-usa', valueUsd: '20' });
+  await assert.rejects(runManagedGift(['order', 'order1', '--with', 'usdc-base'], m));
+  assert.equal(m.calls.length, 2);
+  const order = await runManagedGift(['order', 'order1', '--with', 'usdc-base', '--confirm'], m);
+  assert.deepEqual(order, { orderId: 'order1', status: 'awaiting_payment', expiresAt, paymentUrl: prefix + '/pay/token' });
+  assert.deepEqual(JSON.parse(m.calls[2].options.body), { quoteId: 'order1', chainId: '8453', tokenSymbol: 'USDC' });
+});
+test('never return an upstream checkout or follow a foreign or cross-order reveal URL', async () => {
+  const m = mock({ body: { orderId: 'order1', status: 'awaiting_payment', expiresAt,
+    paymentUrl: 'https://bitrefill.com/invoice/sensitive' } });
+  await assert.rejects(runManagedGift(['order', 'order1', '--with', 'usdc-base', '--confirm'], m), { code: 'GIFT_INVALID_RESPONSE' });
+  for (const viewUrl of [claimUrl.replace('order1/', 'order2/'), claimUrl.replace('apiserver.mpprouter.dev', 'example.org')]) {
+    const m = mock({ body: { orderId: 'order1', status: 'ready', viewUrl } });
+    await assert.rejects(runManagedGift(['reveal', 'order1', '--confirm', '--output', '/unused'], m), { code: 'GIFT_INVALID_RESPONSE' });
+    assert.equal(m.calls.length, 1);
+  }
+});
+test('redemption requires explicit opt-in and writes only to an exclusive mode-600 file', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'gift-test-'));
+  const file = join(folder, 'mine.json');
+  try {
+    const status = { body: { orderId: 'order1', status: 'ready', viewUrl: claimUrl, redemption: 'never-print' } };
+    const m = mock(status, status, { body: { redemption: { code: 'mock-code' } } }, status);
+    await assert.rejects(runManagedGift(['reveal', 'order1', '--output', file], m));
+    assert.equal(m.calls.length, 0);
+    assert.deepEqual(await runManagedGift(['status', 'order1'], m), { orderId: 'order1', status: 'ready', viewUrl: claimUrl });
+    const args = ['reveal', 'order1', '--confirm', '--output', file];
+    assert.deepEqual(await runManagedGift(args, m), { saved: true, orderId: 'order1' });
+    assert.equal(m.calls[2].options.method, 'POST');
+    assert.equal(m.calls[2].url, claimUrl);
+    assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), { code: 'mock-code' });
+    assert.equal((await stat(file)).mode & 0o777, 0o600);
+    await assert.rejects(runManagedGift(args, m), { code: 'EEXIST' });
+    assert.equal(m.calls.length, 4);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+test('CLI distribution routes a gift request to the owner-only managed workflow', () => {
+  const output = execFileSync(process.execPath, ['scripts/dist/cli.js', 'gift', '--help'], { encoding: 'utf8' });
+  assert.match(JSON.parse(output).help, /gift quote/);
+});

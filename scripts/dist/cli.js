@@ -28469,7 +28469,7 @@ var require_stream = __commonJS({
       };
       duplex._final = function(callback) {
         if (ws.readyState === ws.CONNECTING) {
-          ws.once("open", function open() {
+          ws.once("open", function open2() {
             duplex._final(callback);
           });
           return;
@@ -28490,7 +28490,7 @@ var require_stream = __commonJS({
       };
       duplex._write = function(chunk, encoding, callback) {
         if (ws.readyState === ws.CONNECTING) {
-          ws.once("open", function open() {
+          ws.once("open", function open2() {
             duplex._write(chunk, encoding, callback);
           });
           return;
@@ -42065,8 +42065,8 @@ function extractLinkId(urlOrId) {
   const s = urlOrId.trim();
   const session = s.match(SESSION_RE);
   if (session) return { linkId: session[1], kind: "payment_session" };
-  const link = s.match(PL_RE);
-  if (link) return { linkId: link[1], kind: "payment_link" };
+  const link2 = s.match(PL_RE);
+  if (link2) return { linkId: link2[1], kind: "payment_link" };
   if (/commerce\.coinbase\.com\/pay\//.test(s)) {
     throw new IdError(
       "LEGACY_COMMERCE_URL",
@@ -55350,6 +55350,125 @@ function displayPath(p) {
   return s.startsWith(home + path6.sep) ? `~${s.slice(home.length)}` : s;
 }
 
+// scripts/src/managed-gift.mjs
+import { open } from "node:fs/promises";
+import { parseArgs as parseArgs2 } from "node:util";
+var ORIGIN = "https://apiserver.mpprouter.dev";
+var PREFIX = "/v1/bitrefill/managed";
+var ID = /^[A-Za-z0-9_-]{1,100}$/;
+var UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+var GIFT_HELP = `Managed gift cards (allowlisted buyers)
+  gift search <name>
+  gift quote <productId> <faceValueUsd> --request-id <uuid>
+  gift order <quoteId> --with <token-chain> --confirm
+  gift status <orderId>
+  gift reveal <orderId> --output <new-private-file> --confirm
+
+The quote reserves one unpaid invoice. Use the same request UUID when retrying.
+The order returns a hosted deposit link. A reveal consumes delivery once.
+Each buyer needs their own ROZO_BITREFILL_OWNER_KEY. Add --json if desired.`;
+function invalid(message) {
+  throw new SkillError("GIFT_INVALID_ARGUMENT", message);
+}
+function invalidResponse() {
+  throw new SkillError("GIFT_INVALID_RESPONSE", "Unexpected managed checkout response.");
+}
+function validId(value) {
+  return typeof value === "string" && ID.test(value);
+}
+function link(value, path9) {
+  if (typeof value !== "string" || !value.startsWith(ORIGIN + PREFIX + path9)) invalidResponse();
+  const token = value.slice((ORIGIN + PREFIX + path9).length);
+  if (!validId(token)) invalidResponse();
+  return value;
+}
+async function runManagedGift(argv, { env = process.env, request: request2 = fetch } = {}) {
+  if (argv.length === 0 || argv.includes("--help")) return { help: GIFT_HELP };
+  const [command, ...args] = argv;
+  const actions = {
+    search: [],
+    quote: ["request-id"],
+    order: ["with", "confirm"],
+    status: [],
+    reveal: ["output", "confirm"]
+  };
+  if (!Object.hasOwn(actions, command)) invalid(GIFT_HELP);
+  const options = { json: { type: "boolean" } };
+  for (const name of actions[command]) options[name] = { type: name === "confirm" ? "boolean" : "string" };
+  const { positionals, values } = parseArgs2({ args, options, allowPositionals: true });
+  if (positionals.length !== (command === "quote" ? 2 : 1)) invalid(GIFT_HELP);
+  const [target, valueUsd] = positionals;
+  if (command === "search" ? !target.trim() || target.length > 100 : !validId(target)) invalid(GIFT_HELP);
+  const key = env.ROZO_BITREFILL_OWNER_KEY;
+  if (!key) throw new SkillError("GIFT_OWNER_AUTH_REQUIRED", "This buyer needs an allowlisted owner credential.");
+  async function api(path9, method = "GET", body, extra = {}) {
+    let response;
+    try {
+      response = await request2(ORIGIN + PREFIX + path9, {
+        method,
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", ...extra },
+        ...body === void 0 ? {} : { body: JSON.stringify(body) },
+        redirect: "error",
+        signal: AbortSignal.timeout(25e3)
+      });
+    } catch {
+      throw new SkillError("GIFT_REQUEST_UNCONFIRMED", "Router response unavailable. Check status before taking further action.");
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      const code = data?.error?.code ?? data?.code ?? data?.error;
+      const safe = typeof code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(code);
+      throw new SkillError(safe ? code : "GIFT_REQUEST_FAILED", "Managed checkout returned HTTP " + response.status + ".");
+    }
+    return response.json().catch(invalidResponse);
+  }
+  if (command === "search") {
+    const data = await api("/products?q=" + encodeURIComponent(target));
+    if (!Array.isArray(data?.products)) invalidResponse();
+    return { products: data.products.map(({ productId, currency }) => {
+      if (!validId(productId) || currency !== "USD") invalidResponse();
+      return { productId, currency };
+    }) };
+  }
+  if (command === "quote") {
+    if (!UUID.test(values["request-id"] ?? "") || !/^(?:0|[1-9]\d{0,8})(?:\.\d{1,2})?$/.test(valueUsd) || Number(valueUsd) <= 0) invalid(GIFT_HELP);
+    const { quoteId, productId, valueUsd: face, invoiceAmount, fee, total, expiresAt } = await api(
+      "/quotes",
+      "POST",
+      { productId: target, valueUsd },
+      { "Idempotency-Key": values["request-id"] }
+    );
+    if (!validId(quoteId) || productId !== target || Number(face) !== Number(valueUsd) || ![invoiceAmount, fee, total].every((v) => /^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/.test(String(v))) || !(Date.parse(expiresAt) > Date.now())) invalidResponse();
+    return { quoteId, productId, valueUsd: face, invoiceAmount, fee, total, expiresAt };
+  }
+  if (command === "order") {
+    if (!values.confirm || !values.with) invalid(GIFT_HELP);
+    const { chainId, tokenSymbol } = resolvePreset(values.with);
+    const { orderId: orderId2, paymentUrl, expiresAt, status: status2 } = await api("/orders", "POST", { quoteId: target, chainId, tokenSymbol });
+    if (orderId2 !== target || !validId(status2)) invalidResponse();
+    if (status2 !== "awaiting_payment") return { orderId: orderId2, status: status2 };
+    if (!(Date.parse(expiresAt) > Date.now())) invalidResponse();
+    return { orderId: orderId2, status: status2, expiresAt, paymentUrl: link(paymentUrl, "/pay/") };
+  }
+  const orderPath = "/orders/" + target;
+  if (command === "reveal" && (!values.confirm || !values.output)) invalid(GIFT_HELP);
+  const { orderId, status, viewUrl } = await api(orderPath);
+  if (orderId !== target || !validId(status)) invalidResponse();
+  if (viewUrl) link(viewUrl, orderPath + "/view/");
+  if (command === "status") return { orderId, status, ...viewUrl ? { viewUrl } : {} };
+  if (!viewUrl) throw new SkillError("GIFT_NOT_CLAIMABLE", "Check order status for delivery.");
+  const output = await open(values.output, "wx", 384);
+  try {
+    const data = await api(viewUrl.slice((ORIGIN + PREFIX).length), "POST", {});
+    if (!data?.redemption || typeof data.redemption !== "object" || Array.isArray(data.redemption)) invalidResponse();
+    await output.writeFile(JSON.stringify(data.redemption) + "\n");
+    await output.sync();
+  } finally {
+    await output.close();
+  }
+  return { orderId, saved: true };
+}
+
 // scripts/src/lib/version.mjs
 import { createRequire } from "node:module";
 var PKG_VERSION = (() => {
@@ -62298,6 +62417,10 @@ async function cmdMerchants(opts) {
   return EXIT_OK;
 }
 async function main9() {
+  if (process.argv[2] === "gift") {
+    printJson(await runManagedGift(process.argv.slice(3)));
+    return EXIT_OK;
+  }
   if (isAgentCheckoutArgv(process.argv.slice(2))) {
     return cmdAgentCheckout(process.argv.slice(2));
   }
@@ -62334,9 +62457,7 @@ async function main9() {
   }
   switch (opts.command) {
     case "help": {
-      const help = gateOn() ? `${HELP}
-
-${AC_HELP}` : HELP;
+      const help = [HELP, GIFT_HELP, ...gateOn() ? [AC_HELP] : []].join("\n\n");
       if (opts.json) printJson({ success: true, help, version: VERSION });
       else out(help);
       return EXIT_OK;

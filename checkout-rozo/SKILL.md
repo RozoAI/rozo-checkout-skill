@@ -6,7 +6,8 @@ description: >
   others in the ROZO directory) with BTC Lightning,
   USDT/USDC on Solana, BNB Chain, Ethereum, Polygon, Arbitrum, Base or Stellar,
   or a native coin (ETH on Ethereum, Base or Arbitrum, BNB, SOL, POL), or pay a
-  Bitrefill invoice ("pay bitrefill", "bitrefill invoice").
+  Bitrefill invoice ("pay bitrefill", "bitrefill invoice"), or help an
+  allowlisted buyer obtain a gift card ("buy a US Steam gift card").
 metadata:
   version: 1.0.0
 ---
