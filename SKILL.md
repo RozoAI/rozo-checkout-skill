@@ -168,9 +168,20 @@ has their own allowlisted Router credential. Each credential belongs to one
 buyer. Never share a partner credential among buyers. Use the existing invoice
 flow below when the user already has an invoice to pay.
 
-1. Run `rozo-checkout gift search steam`. Ask the buyer to choose the region,
-   face value and source coin if any is missing. Use the product ID returned
-   by search. Confirm the buyer wants an unpaid invoice reserved.
+1. For a gift purchase intent such as “Netflix 礼品卡” or “Grab Food 礼品卡”,
+   ask which country the card must work in and what face value and currency the
+   buyer wants. Ask only for missing details and never infer country from language
+   or billing identity. The current Router supports USD face values only. If
+   another currency is requested, explain that limitation without converting it.
+   Pass the brand (e.g. `netflix` or `grab food`), the buyer's ISO 2-letter
+   country code and their original USD amount to
+   `rozo-checkout gift intent <brand> --country <ISO2> --value-usd <amount>`.
+   With missing fields the command gives a local clarification without credentials.
+   With complete fields it requires this buyer's credential and searches the
+   configured catalog, checking the provider's region, stock and denomination.
+   For `no_match`, explain that no configured card matches and stop. For
+   `confirm_product`, show the returned SKU(s), country and face value. Ask the
+   buyer to select one and confirm reserving an unpaid invoice before quoting.
 2. Generate a request UUID locally (for example `node -p 'crypto.randomUUID()'`).
    Keep it with this request. Run
    `rozo-checkout gift quote <productId> <faceValueUsd> --request-id <uuid>`.

@@ -116,3 +116,24 @@ test('status reports issuer-authorized shortfall and excess in exact source unit
     await assert.rejects(runManagedGift(['status', 'order1'], m), { code: 'GIFT_INVALID_RESPONSE' });
   }
 });
+
+test('gift intents clarify before an authenticated lookup and only present verified choices', async () => {
+  const offline = { env: {}, request: () => assert.fail('clarification contacted a gateway') };
+  for (const text of ['Netflix 礼品卡', 'Grab Food 礼品卡']) {
+    assert.deepEqual(await runManagedGift(['intent', text], offline),
+      { status: 'clarify', missing: ['country', 'faceValueAndCurrency'] });
+    assert.deepEqual(await runManagedGift(['intent', text, '--country', 'US'], offline),
+      { status: 'clarify', missing: ['faceValueAndCurrency'] });
+  }
+  const choice = { productId: 'grab-food-example', country: 'US', currency: 'USD', valueUsd: '20' };
+  const flags = ['--country', 'US', '--value-usd', '20'];
+  const m = mock({ body: { products: [choice, { ...choice, productId: 'grab-transport-example' }] } });
+  assert.deepEqual(await runManagedGift(['intent', '我想买 Grab Food 礼品卡', ...flags], m),
+    { status: 'confirm_product', products: [choice] });
+  assert.deepEqual(m.calls.map(call => call.options.method), ['GET']);
+  assert.equal(new URL(m.calls[0].url).searchParams.get('country'), 'US');
+  assert.deepEqual(await runManagedGift(['intent', 'Netflix 礼品卡', ...flags], mock({ body: { products: [] } })),
+    { status: 'no_match', products: [] });
+  await assert.rejects(runManagedGift(['intent', 'Netflix 礼品卡', ...flags],
+    mock({ body: { products: [{ productId: 'netflix-example', currency: 'USD' }] } })), { code: 'GIFT_INVALID_RESPONSE' });
+});

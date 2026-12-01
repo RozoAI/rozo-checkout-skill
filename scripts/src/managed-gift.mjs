@@ -10,6 +10,7 @@ const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 
 export const GIFT_HELP = `Managed gift cards (allowlisted buyers)
+  gift intent <brand-or-request> [--country <ISO2>] [--value-usd <faceValue>]
   gift search <name>
   gift quote <productId> <faceValueUsd> --request-id <uuid>
   gift order <quoteId> --with <token-chain> --confirm
@@ -61,7 +62,7 @@ export async function runManagedGift(argv, { env = process.env, request = fetch 
   if (argv.length === 0 || argv.includes('--help')) return { help: GIFT_HELP };
   const [command, ...args] = argv;
   const actions = {
-    search: [], quote: ['request-id'], order: ['with', 'confirm'],
+    intent: ['country', 'value-usd'], search: [], quote: ['request-id'], order: ['with', 'confirm'],
     status: [], reveal: ['output', 'confirm'],
   };
   if (!Object.hasOwn(actions, command)) invalid(GIFT_HELP);
@@ -70,7 +71,18 @@ export async function runManagedGift(argv, { env = process.env, request = fetch 
   const { positionals, values } = parseArgs({ args, options, allowPositionals: true });
   if (positionals.length !== (command === 'quote' ? 2 : 1)) invalid(GIFT_HELP);
   const [target, valueUsd] = positionals;
-  if (command === 'search' ? (!target.trim() || target.length > 100) : !validId(target)) invalid(GIFT_HELP);
+  if (['search', 'intent'].includes(command) ? (!target.trim() || target.length > 100) : !validId(target)) invalid(GIFT_HELP);
+  let intentQuery;
+  if (command === 'intent') {
+    const country = values.country, face = values['value-usd'];
+    if (country !== undefined && !/^[A-Z]{2}$/.test(country)) invalid(GIFT_HELP);
+    if (face !== undefined && (!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,2})?$/.test(face) || Number(face) <= 0)) invalid(GIFT_HELP);
+    const missing = [...(!country ? ['country'] : []), ...(!face ? ['faceValueAndCurrency'] : [])];
+    if (missing.length) return { status: 'clarify', missing };
+    const netflix = /netflix/i.test(target), grabFood = /grab[ -]*food/i.test(target);
+    if (netflix && grabFood) invalid('Choose one brand per gift request.');
+    intentQuery = netflix ? 'netflix' : grabFood ? 'grab food' : target.trim().toLowerCase();
+  }
 
   const key = env.ROZO_BITREFILL_OWNER_KEY;
   if (!key) throw new SkillError('GIFT_OWNER_AUTH_REQUIRED', 'This buyer needs an allowlisted owner credential.');
@@ -98,6 +110,17 @@ export async function runManagedGift(argv, { env = process.env, request = fetch 
     return (await requestOk(...args)).json().catch(invalidResponse);
   }
 
+  if (command === 'intent') {
+    const country = values.country, valueUsd = values['value-usd'];
+    const params = new URLSearchParams({ q: intentQuery, country, valueUsd });
+    const data = await api('/products?' + params);
+    if (!Array.isArray(data?.products)) invalidResponse();
+    const products = data.products.map(row => {
+      if (!validId(row?.productId) || row.currency !== 'USD' || row.country !== country || row.valueUsd !== valueUsd) invalidResponse();
+      return { productId: row.productId, country, currency: 'USD', valueUsd };
+    }).filter(row => !/grab[ -]*food/i.test(target) || /grab[-_ ]*food/i.test(row.productId));
+    return { status: products.length ? 'confirm_product' : 'no_match', products };
+  }
   if (command === 'search') {
     const data = await api('/products?q=' + encodeURIComponent(target));
     if (!Array.isArray(data?.products)) invalidResponse();
