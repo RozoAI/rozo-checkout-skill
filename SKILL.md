@@ -72,11 +72,12 @@ For a CoinGate hosted invoice on `pay.coingate.com/invoice/` or a Namecheap
 BTCPay invoice on `btcpay.namecheap.com/i/` or `/invoice?id=`, POST the URL
 in a JSON `url` field to
 `https://apiserver.mpprouter.dev/v1/services/rozo-agent-api/invoice-details`.
-Keep the URL out of logs. Only summarize the invoice if the response identifies
-the expected provider and returns `payable: false`. Show the original currency
-and face value separately from the crypto amount due and reported fee. Keep
-missing fields unknown. If access is restricted, the endpoint returns 429, or
-the adapter is unavailable, explain that result and stop. This inspection ends
+Keep the URL out of logs. Stop on a non-2xx response or unless `ok` is true,
+`invoice.payable` is false, and `invoice.provider` matches the link
+(`coingate` or `btcpay`). Show the original currency and face value separately
+from the crypto amount due. Report `fee` and `processingFee` separately in
+their stated currencies. Do not add the processing fee to the amount due.
+Keep missing fields unknown. Explain restricted access or rate limiting. This inspection ends
 before payment, including quote creation, signing or submitting a transaction.
 
 ## What this is
