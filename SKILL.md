@@ -182,7 +182,13 @@ flow below when the user already has an invoice to pay.
    It contains the current deposit instructions. Reuse this quote ID if the
    network request times out.
 4. Check `rozo-checkout gift status <orderId>`. Report its current state;
-   payment confirmation alone does not establish gift delivery. When available,
+   payment confirmation alone does not establish gift delivery. When `funding`
+   is present, show the source-asset amounts due, received, remaining and
+   excess. Only offer a top-up when the issuer returns `canTopUp: true`.
+   Have the buyer reopen the payment page and send only the remaining amount
+   on its specified network. Never ask a partially funded buyer to resend
+   the full deposit. If top-up is unavailable, check status or contact support.
+   When available,
    give the signed-in buyer their private `viewUrl` to open and claim. Do not
    visit it for them or copy the provider link or code into chat.
 5. API-key owners without a browser session can run

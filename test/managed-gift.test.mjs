@@ -91,3 +91,16 @@ test('CLI distribution routes a gift request to the owner-only managed workflow'
   const output = execFileSync(process.execPath, ['scripts/dist/cli.js', 'gift', '--help'], { encoding: 'utf8' });
   assert.match(JSON.parse(output).help, /gift quote/);
 });
+
+test('status reports issuer-authorized shortfall and excess in exact source units', async () => {
+  const paid = { due: '1', received: '0.999999999999999999', remaining: '0.000000000000000001', excess: '0', canTopUp: true };
+  const over = { due: '1', received: '1.1', remaining: '0', excess: '0.1', canTopUp: false };
+  for (const funding of [paid, { ...paid, canTopUp: false }, over]) {
+    const m = mock({ body: { orderId: 'order1', status: 'awaiting_payment', funding: { ...funding, internal: 'hidden' } } });
+    assert.deepEqual((await runManagedGift(['status', 'order1'], m)).funding, funding);
+  }
+  for (const funding of [{ ...paid, remaining: '1' }, { ...paid, received: 0.5 }, { ...over, canTopUp: true }]) {
+    const m = mock({ body: { orderId: 'order1', status: 'awaiting_payment', funding } });
+    await assert.rejects(runManagedGift(['status', 'order1'], m), { code: 'GIFT_INVALID_RESPONSE' });
+  }
+});

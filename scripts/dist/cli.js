@@ -55376,6 +55376,18 @@ function invalidResponse() {
 function validId(value) {
   return typeof value === "string" && ID.test(value);
 }
+function fundingView(record, status) {
+  if (record == null) return {};
+  const { due, received, remaining, excess, canTopUp } = record;
+  const values = [due, received, remaining, excess];
+  if (typeof canTopUp !== "boolean" || !values.every((value) => typeof value === "string" && /^\d{1,30}(?:\.\d{1,18})?$/.test(value))) invalidResponse();
+  const [expected, paid, short, over] = values.map((value) => {
+    const [whole, fraction = ""] = value.split(".");
+    return BigInt(whole + fraction.padEnd(18, "0"));
+  });
+  if (expected <= 0n || short !== (expected > paid ? expected - paid : 0n) || over !== (paid > expected ? paid - expected : 0n) || canTopUp && (status !== "awaiting_payment" || paid === 0n || short === 0n)) invalidResponse();
+  return { funding: { due, received, remaining, excess, canTopUp } };
+}
 function link(value, path9) {
   if (typeof value !== "string" || !value.startsWith(ORIGIN + PREFIX + path9)) invalidResponse();
   const token = value.slice((ORIGIN + PREFIX + path9).length);
@@ -55452,10 +55464,10 @@ async function runManagedGift(argv, { env = process.env, request: request2 = fet
   }
   const orderPath = "/orders/" + target;
   if (command === "reveal" && (!values.confirm || !values.output)) invalid(GIFT_HELP);
-  const { orderId, status, viewUrl } = await api(orderPath);
+  const { orderId, status, viewUrl, funding } = await api(orderPath);
   if (orderId !== target || !validId(status)) invalidResponse();
   if (viewUrl) link(viewUrl, orderPath + "/view/");
-  if (command === "status") return { orderId, status, ...viewUrl ? { viewUrl } : {} };
+  if (command === "status") return { orderId, status, ...fundingView(funding, status), ...viewUrl ? { viewUrl } : {} };
   if (!viewUrl) throw new SkillError("GIFT_NOT_CLAIMABLE", "Check order status for delivery.");
   const output = await open(values.output, "wx", 384);
   try {
