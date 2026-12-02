@@ -46,6 +46,7 @@ import { planSignability } from './lib/key-source.mjs';
 import { applyDotenv } from './lib/dotenv.mjs';
 import { SUPPORT_TEXT, BULK_HINT_TEXT, maskEmail } from './lib/support.mjs';
 
+import { GIFT_HELP, runManagedGift } from './managed-gift.mjs';
 import { run as runQuote } from './quote.mjs';
 import { run as runCreateOrder } from './create-order.mjs';
 import { run as runCreateBitrefill } from './create-bitrefill-order.mjs';
@@ -1328,6 +1329,10 @@ async function cmdMerchants(opts) {
 // ---------------------------------------------------------------------------
 
 async function main() {
+  if (process.argv[2] === 'gift') {
+    printJson(await runManagedGift(process.argv.slice(3)));
+    return EXIT_OK;
+  }
   if (isAgentCheckoutArgv(process.argv.slice(2))) {
     return cmdAgentCheckout(process.argv.slice(2));
   }
@@ -1366,7 +1371,7 @@ async function main() {
   switch (opts.command) {
     case 'help': {
       // Agent Checkout is listed only when its beta gate is on.
-      const help = agentCheckoutOn() ? `${HELP}\n\n${AC_HELP}` : HELP;
+      const help = [HELP, GIFT_HELP, ...(agentCheckoutOn() ? [AC_HELP] : [])].join('\n\n');
       if (opts.json) printJson({ success: true, help, version: VERSION });
       else out(help);
       return EXIT_OK;

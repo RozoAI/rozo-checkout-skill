@@ -28469,7 +28469,7 @@ var require_stream = __commonJS({
       };
       duplex._final = function(callback) {
         if (ws.readyState === ws.CONNECTING) {
-          ws.once("open", function open() {
+          ws.once("open", function open2() {
             duplex._final(callback);
           });
           return;
@@ -28490,7 +28490,7 @@ var require_stream = __commonJS({
       };
       duplex._write = function(chunk, encoding, callback) {
         if (ws.readyState === ws.CONNECTING) {
-          ws.once("open", function open() {
+          ws.once("open", function open2() {
             duplex._write(chunk, encoding, callback);
           });
           return;
@@ -39738,11 +39738,11 @@ Message: ${transactionMessage}.
       static decodeRequestUnits(instruction) {
         this.checkProgramId(instruction.programId);
         const {
-          units,
+          units: units2,
           additionalFee
         } = decodeData$1(COMPUTE_BUDGET_INSTRUCTION_LAYOUTS.RequestUnits, instruction.data);
         return {
-          units,
+          units: units2,
           additionalFee
         };
       }
@@ -39764,10 +39764,10 @@ Message: ${transactionMessage}.
       static decodeSetComputeUnitLimit(instruction) {
         this.checkProgramId(instruction.programId);
         const {
-          units
+          units: units2
         } = decodeData$1(COMPUTE_BUDGET_INSTRUCTION_LAYOUTS.SetComputeUnitLimit, instruction.data);
         return {
-          units
+          units: units2
         };
       }
       /**
@@ -42065,8 +42065,8 @@ function extractLinkId(urlOrId) {
   const s = urlOrId.trim();
   const session = s.match(SESSION_RE);
   if (session) return { linkId: session[1], kind: "payment_session" };
-  const link = s.match(PL_RE);
-  if (link) return { linkId: link[1], kind: "payment_link" };
+  const link2 = s.match(PL_RE);
+  if (link2) return { linkId: link2[1], kind: "payment_link" };
   if (/commerce\.coinbase\.com\/pay\//.test(s)) {
     throw new IdError(
       "LEGACY_COMMERCE_URL",
@@ -55350,6 +55350,262 @@ function displayPath(p) {
   return s.startsWith(home + path6.sep) ? `~${s.slice(home.length)}` : s;
 }
 
+// scripts/src/managed-gift.mjs
+import { open, unlink } from "node:fs/promises";
+import { parseArgs as parseArgs2 } from "node:util";
+var ORIGIN = "https://apiserver.mpprouter.dev";
+var PREFIX = "/v1/bitrefill/managed";
+var ID = /^[A-Za-z0-9_-]{1,100}$/;
+var UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+var FACE_VALUE = /^(?:0|[1-9]\d{0,8})(?:\.\d{1,2})?$/;
+var CURRENCY = /^[A-Z]{3}$/;
+var USDC = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,6})?$/;
+var GIFT_HELP = `Managed gift cards (allowlisted buyers)
+  gift intent <brand-or-request> [--country <ISO2>] [--face-value <amount> --currency <ISO3>]
+  gift search <name>
+  gift quote <productId> <faceValue> --currency <ISO3> --request-id <uuid>
+  gift order <quoteId> --with <token-chain> --confirm
+  gift status <orderId>
+  gift reveal <orderId> --output <new-private-file> --confirm
+
+The face value is in the card's own currency (e.g. 50 SGD); it is never read as USD.
+The quote reserves one unpaid invoice. Use the same request UUID when retrying.
+The order returns a hosted deposit link. A reveal consumes delivery once.
+Each buyer needs their own ROZO_BITREFILL_OWNER_KEY in the process environment
+(it is not read from .env). Add --json if desired.`;
+function units(value) {
+  const s = String(value);
+  if (!/^\d{1,12}(?:\.\d{1,6})?$/.test(s)) return null;
+  const [whole, fraction = ""] = s.split(".");
+  return BigInt(whole + fraction.padEnd(6, "0"));
+}
+function sameDecimal2(a, b) {
+  const x = units(a), y = units(b);
+  return x !== null && x === y;
+}
+function invalid(message) {
+  throw new SkillError("GIFT_INVALID_ARGUMENT", message);
+}
+function invalidResponse() {
+  throw new SkillError("GIFT_INVALID_RESPONSE", "Unexpected managed checkout response.");
+}
+function validId(value) {
+  return typeof value === "string" && ID.test(value);
+}
+function fundingView(record, status) {
+  if (record == null) return {};
+  const { due, received, remaining, excess, canTopUp } = record;
+  const values = [due, received, remaining, excess];
+  if (typeof canTopUp !== "boolean" || !values.every((value) => typeof value === "string" && /^\d{1,30}(?:\.\d{1,18})?$/.test(value))) invalidResponse();
+  const [expected, paid, short, over] = values.map((value) => {
+    const [whole, fraction = ""] = value.split(".");
+    return BigInt(whole + fraction.padEnd(18, "0"));
+  });
+  if (expected <= 0n || short !== (expected > paid ? expected - paid : 0n) || over !== (paid > expected ? paid - expected : 0n) || canTopUp && (status !== "awaiting_payment" || paid === 0n || short === 0n)) invalidResponse();
+  return { funding: { due, received, remaining, excess, canTopUp } };
+}
+function link(value, path9) {
+  if (typeof value !== "string" || !value.startsWith(ORIGIN + PREFIX + path9)) invalidResponse();
+  const token = value.slice((ORIGIN + PREFIX + path9).length);
+  if (!validId(token)) invalidResponse();
+  return value;
+}
+async function runManagedGift(argv, { env = process.env, request: request2 = fetch } = {}) {
+  if (argv.length === 0 || argv.includes("--help")) return { help: GIFT_HELP };
+  const [command, ...args] = argv;
+  const actions = {
+    intent: ["country", "value-usd", "face-value", "currency"],
+    search: [],
+    quote: ["request-id", "currency"],
+    order: ["with", "confirm"],
+    status: [],
+    reveal: ["output", "confirm"]
+  };
+  if (!Object.hasOwn(actions, command)) invalid(GIFT_HELP);
+  const options = { json: { type: "boolean" } };
+  for (const name of actions[command]) options[name] = { type: name === "confirm" ? "boolean" : "string" };
+  const { positionals, values } = parseArgs2({ args, options, allowPositionals: true });
+  if (positionals.length !== (command === "quote" ? 2 : 1)) invalid(GIFT_HELP);
+  const [target, quoteFace] = positionals;
+  if (["search", "intent"].includes(command) ? !target.trim() || target.length > 100 : !validId(target)) invalid(GIFT_HELP);
+  let intentQuery, faceValue, faceCurrency;
+  if (command === "intent") {
+    const country = values.country;
+    if (values["value-usd"] !== void 0 && (values.currency !== void 0 || values["face-value"] !== void 0)) invalid(GIFT_HELP);
+    faceValue = values["value-usd"] ?? values["face-value"];
+    faceCurrency = values["value-usd"] === void 0 ? values.currency : "USD";
+    if (faceCurrency !== void 0 && !CURRENCY.test(faceCurrency)) invalid(GIFT_HELP);
+    if (country !== void 0 && !/^[A-Z]{2}$/.test(country)) invalid(GIFT_HELP);
+    if (faceValue !== void 0 && (!FACE_VALUE.test(faceValue) || Number(faceValue) <= 0)) invalid(GIFT_HELP);
+    const missing = [...!country ? ["country"] : [], ...!faceValue || !faceCurrency ? ["faceValueAndCurrency"] : []];
+    if (missing.length) return { status: "clarify", missing };
+    const netflix = /netflix/i.test(target), grabFood = /grab[ -]*food/i.test(target);
+    if (netflix && grabFood) invalid("Choose one brand per gift request.");
+    intentQuery = netflix ? "netflix" : grabFood ? "grab food" : target.trim().toLowerCase();
+  }
+  if (command === "quote") {
+    if (!UUID.test(values["request-id"] ?? "") || !FACE_VALUE.test(quoteFace) || Number(quoteFace) <= 0) invalid(GIFT_HELP);
+    if (values.currency === void 0) return { status: "clarify", missing: ["faceCurrency"] };
+    if (!CURRENCY.test(values.currency)) invalid(GIFT_HELP);
+  }
+  const key = env.ROZO_BITREFILL_OWNER_KEY;
+  if (!key) throw new SkillError("GIFT_OWNER_AUTH_REQUIRED", "This buyer needs an allowlisted owner credential.");
+  async function requestOk(path9, method = "GET", body, extra = {}) {
+    let response;
+    try {
+      response = await request2(ORIGIN + PREFIX + path9, {
+        method,
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", ...extra },
+        ...body === void 0 ? {} : { body: JSON.stringify(body) },
+        redirect: "error",
+        signal: AbortSignal.timeout(25e3)
+      });
+    } catch {
+      throw new SkillError("GIFT_REQUEST_UNCONFIRMED", "Router response unavailable. Check status before taking further action.");
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      const code = data?.error?.code ?? data?.code ?? data?.error;
+      const safe = typeof code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(code);
+      throw new SkillError(safe ? code : "GIFT_REQUEST_FAILED", "Managed checkout returned HTTP " + response.status + ".");
+    }
+    return response;
+  }
+  async function api(...args2) {
+    return (await requestOk(...args2)).json().catch(invalidResponse);
+  }
+  if (command === "intent") {
+    const country = values.country;
+    const params = new URLSearchParams({ q: intentQuery, country, faceValue, faceCurrency });
+    const data = await api("/products?" + params);
+    if (!Array.isArray(data?.products)) invalidResponse();
+    const brandMatches = (row) => intentQuery !== "grab food" || /^grab[ _-]*food(?:[ _-]|$)/i.test(row.productId);
+    const products = data.products.map((row) => {
+      if (!validId(row?.productId) || row.country !== country || row.faceCurrency !== faceCurrency || !sameDecimal2(row.faceValue, faceValue)) invalidResponse();
+      return { productId: row.productId, country, faceValue, faceCurrency };
+    }).filter(brandMatches);
+    const others = data.otherCurrencyProducts ?? [];
+    if (!Array.isArray(others)) invalidResponse();
+    const otherCurrencyProducts = others.map((row) => {
+      if (!validId(row?.productId) || row.country !== country || typeof row.otherFaceCurrency !== "string" || !CURRENCY.test(row.otherFaceCurrency) || row.otherFaceCurrency === faceCurrency) invalidResponse();
+      return { productId: row.productId, country, faceCurrency: row.otherFaceCurrency };
+    }).filter(brandMatches);
+    if (!products.length && otherCurrencyProducts.length) return { status: "face_currency_mismatch", products, otherCurrencyProducts };
+    return { status: products.length ? "confirm_product" : "no_match", products, ...otherCurrencyProducts.length ? { otherCurrencyProducts } : {} };
+  }
+  if (command === "search") {
+    const data = await api("/products?q=" + encodeURIComponent(target));
+    if (!Array.isArray(data?.products)) invalidResponse();
+    return { products: data.products.map((row) => {
+      if (!validId(row?.productId)) invalidResponse();
+      return { productId: row.productId };
+    }) };
+  }
+  if (command === "quote") {
+    const faceCurrency2 = values.currency;
+    const q = await api(
+      "/quotes",
+      "POST",
+      { productId: target, faceValue: quoteFace, faceCurrency: faceCurrency2 },
+      { "Idempotency-Key": values["request-id"] }
+    );
+    const { quoteId, productId, faceValue: face, invoiceAmount, fee, total, expiresAt } = q ?? {};
+    if (!validId(quoteId) || productId !== target || q.faceCurrency !== faceCurrency2 || !sameDecimal2(face, quoteFace) || q.invoiceCurrency !== "USDC" || q.totalCurrency !== "USDC" || ![invoiceAmount, fee, total].every((v) => typeof v === "string" && USDC.test(v)) || units(total) !== units(invoiceAmount) + units(fee) || !(Date.parse(expiresAt) > Date.now())) invalidResponse();
+    return {
+      quoteId,
+      productId,
+      faceValue: face,
+      faceCurrency: faceCurrency2,
+      supplierQuote: { amount: invoiceAmount, currency: "USDC" },
+      serviceFee: { amount: fee, currency: "USDC" },
+      total: { amount: total, currency: "USDC" },
+      expiresAt
+    };
+  }
+  if (command === "order") {
+    if (!values.confirm || !values.with) invalid(GIFT_HELP);
+    const { chainId, tokenSymbol } = resolvePreset(values.with);
+    const { orderId: orderId2, paymentUrl, expiresAt, status: status2 } = await api("/orders", "POST", { quoteId: target, chainId, tokenSymbol });
+    if (orderId2 !== target || !validId(status2)) invalidResponse();
+    if (status2 !== "awaiting_payment") return { orderId: orderId2, status: status2 };
+    if (!(Date.parse(expiresAt) > Date.now())) invalidResponse();
+    return { orderId: orderId2, status: status2, expiresAt, paymentUrl: link(paymentUrl, "/pay/") };
+  }
+  const orderPath = "/orders/" + target;
+  if (command === "reveal" && (!values.confirm || !values.output)) invalid(GIFT_HELP);
+  const record = await api(orderPath);
+  const { orderId, status, viewUrl, funding, claimable } = record ?? {};
+  if (orderId !== target || !validId(status) || typeof claimable !== "boolean" || claimable !== Boolean(viewUrl)) invalidResponse();
+  if (viewUrl) link(viewUrl, orderPath + "/view/");
+  if (command === "status") {
+    const face = CURRENCY.test(record.faceCurrency ?? "") && units(record.faceValue) !== null ? { faceValue: record.faceValue, faceCurrency: record.faceCurrency } : {};
+    return {
+      orderId,
+      status,
+      ...face,
+      ...fundingView(funding, status),
+      claimable,
+      ...claimable ? { next: "The buyer can save the card privately with: rozo-checkout gift reveal " + orderId + " --output <new-private-file> --confirm (consumes the one-time claim)." } : {}
+    };
+  }
+  if (!claimable) throw new SkillError("GIFT_NOT_CLAIMABLE", "Check order status for delivery.");
+  const output = await open(values.output, "wx", 384);
+  let written = false, failure;
+  try {
+    let response;
+    try {
+      response = await request2(viewUrl, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+        body: "{}",
+        redirect: "error",
+        signal: AbortSignal.timeout(25e3)
+      });
+    } catch {
+      response = null;
+    }
+    if (response && response.status >= 400 && response.status < 500) {
+      const data = await response.json().catch(() => ({}));
+      const code = data?.error?.code ?? data?.code ?? data?.error;
+      failure = new SkillError(
+        typeof code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(code) ? code : "GIFT_NOT_CLAIMABLE",
+        "The claim was refused (HTTP " + response.status + "). Nothing was saved. Check order status."
+      );
+    } else if (!response || !response.ok) {
+      failure = new SkillError(
+        "GIFT_REVEAL_UNCONFIRMED",
+        "Router response unavailable. The one-time claim may have been consumed. Check order status; if it shows delivered, contact Rozo support with order ID " + orderId + "."
+      );
+    } else {
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      let data;
+      try {
+        data = JSON.parse(new TextDecoder().decode(bytes));
+      } catch {
+      }
+      const recognized = data?.redemption && typeof data.redemption === "object" && !Array.isArray(data.redemption);
+      written = true;
+      await output.writeFile(recognized ? JSON.stringify(data.redemption) + "\n" : bytes);
+      await output.sync();
+      if (!recognized) failure = new SkillError(
+        "GIFT_REVEAL_UNCONFIRMED",
+        "The claim was consumed but its format was not recognized. The raw response is in the private file. Keep it private and contact Rozo support with order ID " + orderId + "."
+      );
+    }
+  } catch {
+    failure = new SkillError(
+      "GIFT_REVEAL_UNCONFIRMED",
+      "The one-time claim may have been consumed. Check the private file and order status. If the file is empty or incomplete, contact Rozo support with order ID " + orderId + ". Keep the file private."
+    );
+  } finally {
+    await output.close();
+    if (!written) await unlink(values.output).catch(() => {
+    });
+  }
+  if (failure) throw failure;
+  return { orderId, saved: true };
+}
+
 // scripts/src/lib/version.mjs
 import { createRequire } from "node:module";
 var PKG_VERSION = (() => {
@@ -62298,6 +62554,10 @@ async function cmdMerchants(opts) {
   return EXIT_OK;
 }
 async function main9() {
+  if (process.argv[2] === "gift") {
+    printJson(await runManagedGift(process.argv.slice(3)));
+    return EXIT_OK;
+  }
   if (isAgentCheckoutArgv(process.argv.slice(2))) {
     return cmdAgentCheckout(process.argv.slice(2));
   }
@@ -62334,9 +62594,7 @@ async function main9() {
   }
   switch (opts.command) {
     case "help": {
-      const help = gateOn() ? `${HELP}
-
-${AC_HELP}` : HELP;
+      const help = [HELP, GIFT_HELP, ...gateOn() ? [AC_HELP] : []].join("\n\n");
       if (opts.json) printJson({ success: true, help, version: VERSION });
       else out(help);
       return EXIT_OK;

@@ -11,6 +11,8 @@ description: >
   payment-sessions/paymentSession_*) URL, on "rozo-checkout" / "pay this link
   with bitcoin", or when a user asks to top up OpenRouter credits with crypto
   and has no link yet (OpenRouter's crypto credits API returns 410 Gone).
+  For an allowlisted buyer asking to buy a gift card (for example, a Steam USA
+  gift card), use managed gift checkout to quote and return a payment link.
   Also pays a Bitrefill invoice created with "USDC on Base": triggers on
   "pay bitrefill", "bitrefill invoice", or an invoice id plus a Base USDC
   address and amount from Bitrefill. Supports Coinbase payment links and
@@ -36,6 +38,7 @@ metadata:
       - "the x402 URL the caller passes"     # x402 pay: the paid request goes there directly
     environment_variables:
       read_only:
+        - ROZO_BITREFILL_OWNER_KEY        # one allowlisted buyer, managed gift checkout only
         - ROZO_CHECKOUT_EVM_KEY          # Mode B (--send) only
         - ROZO_CHECKOUT_SOL_KEY          # Mode B (--send) only
         - ROZO_CHECKOUT_EVM_KEYSTORE     # Mode B (--send) only
@@ -157,6 +160,67 @@ a service that is not listed, the answer is "not in the ROZO directory; a
 service that gives you a crypto payment link may still work, paste the link to
 check": run `quote` on its link to find out.
 Coins accepted per service: https://checkout.rozo.ai/pay-with.
+
+## Buy a gift card for the buyer
+
+Use this flow for a request such as “buy a US Steam gift card” when the buyer
+has their own allowlisted Router credential. Each credential belongs to one
+buyer. Never share a partner credential among buyers. Use the existing invoice
+flow below when the user already has an invoice to pay.
+
+1. For a gift purchase intent such as “Netflix 礼品卡” or “Grab Food 礼品卡”,
+   ask which country the card must work in and what face value and currency the
+   buyer wants. Ask only for missing details and never infer country from language
+   or billing identity. A bare number such as “50” is ambiguous: ask for its
+   currency, never assume USD. The face value stays in the card's own currency
+   (for example 50 SGD for a Singapore GrabFood card); it is not a USD amount.
+   Pass the brand (e.g. `netflix` or `grab food`), the buyer's ISO 2-letter
+   country code and their original face amount and currency to
+   `rozo-checkout gift intent <brand> --country <ISO2> --face-value <amount> --currency <ISO3>`.
+   With missing fields the command gives a local clarification without credentials.
+   With complete fields it requires this buyer's credential and searches the
+   configured catalog, checking the provider's region, stock, face currency and
+   denomination.
+   For `face_currency_mismatch`, the matched card is sold in the currency shown
+   in `otherCurrencyProducts`; ask the buyer whether they want that currency.
+   Do not convert the amount yourself.
+   For `no_match`, explain that no configured card matches and stop. For
+   `confirm_product`, show the returned SKU(s), country, face value and face
+   currency. Ask the buyer to select one and confirm reserving an unpaid invoice
+   before quoting.
+2. Generate a request UUID locally (for example `node -p 'crypto.randomUUID()'`).
+   Keep it with this request. Run
+   `rozo-checkout gift quote <productId> <faceValue> --currency <ISO3> --request-id <uuid>`.
+   Retry the same request with the same UUID. Show the card face value with its
+   currency, the supplier quote in USDC (`supplierQuote`), the service fee, the
+   total in USDC and the expiry. These are separate amounts: never present the
+   face value as the USDC price. Source network fees may vary. If the Router
+   refuses to quote (for example `PROCUREMENT_DISABLED` because a fee, limit or
+   allowlist is not configured), stop; there is no payment link.
+3. Once the buyer accepts the quote and source coin, run
+   `rozo-checkout gift order <quoteId> --with usdc-base --confirm`
+   (substitute the chosen coin). Give the buyer the returned payment link.
+   It contains the current deposit instructions. Reuse this quote ID if the
+   network request times out.
+4. Check `rozo-checkout gift status <orderId>`. Report its current state;
+   payment confirmation alone does not establish gift delivery. When `funding`
+   is present, show the source-asset amounts due, received, remaining and
+   excess. Only offer a top-up when the issuer returns `canTopUp: true`.
+   Have the buyer reopen the payment page and send only the remaining amount
+   on its specified network. Never ask a partially funded buyer to resend
+   the full deposit. If top-up is unavailable, check status or contact support.
+   When `claimable: true`, tell the buyer their card is ready to claim. The
+   claim link is private and is never printed; do not ask for it, and never
+   copy a provider link or code into chat.
+5. To claim, the owner runs (or explicitly tells you to run)
+   `rozo-checkout gift reveal <orderId> --output <new-local-file> --confirm`.
+   This consumes their one-time claim and saves it only in a new private file
+   (mode 600). Never run reveal without the owner's explicit instruction, and
+   never print the file. If reveal reports `GIFT_REVEAL_UNCONFIRMED`, check
+   status before anything else; do not retry blindly.
+
+`ROZO_BITREFILL_OWNER_KEY` must be set in the process environment for this
+buyer. It is deliberately not read from a `.env` file.
 
 ## Bitrefill invoice
 
@@ -597,7 +661,7 @@ One read, nothing created or sent. It answers three questions separately:
 |---|---|
 | `sourcePayment` | Rozo saw the pay-in confirmed. A wallet's "sent" is shown as `localSend` and is not proof Rozo received it. |
 | `merchantSettlement` | Coinbase itself reports the invoice paid: v3 `PAYMENT_SESSION_STATUS_CAPTURE_SUCCEEDED`, v1 `usageCount >= maxUsage`. The router reporting `paid` alone stays `pending`. For Bitrefill, the USDC payout landed. |
-| `serviceDelivery` | Always `unknown`. Rozo cannot see OpenRouter credits or Bitrefill goods; say "invoice paid, credits not independently verified". |
+| `serviceDelivery` | For externally supplied invoices, always `unknown`. For a managed purchase use `gift status`. On external invoices say "invoice paid, credits not independently verified". |
 
 Exit codes: `0` settled · `3` still in flight or unknown · `1` expired unpaid
 or needs a human · `2` usage.
