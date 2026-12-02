@@ -171,25 +171,32 @@ flow below when the user already has an invoice to pay.
 1. For a gift purchase intent such as “Netflix 礼品卡” or “Grab Food 礼品卡”,
    ask which country the card must work in and what face value and currency the
    buyer wants. Ask only for missing details and never infer country from language
-   or billing identity. The current Router supports USD face values only. Keep the requested
-   face currency separate from the Base USDC settlement asset.
+   or billing identity. A bare number such as “50” is ambiguous: ask for its
+   currency, never assume USD. The face value stays in the card's own currency
+   (for example 50 SGD for a Singapore GrabFood card); it is not a USD amount.
    Pass the brand (e.g. `netflix` or `grab food`), the buyer's ISO 2-letter
    country code and their original face amount and currency to
    `rozo-checkout gift intent <brand> --country <ISO2> --face-value <amount> --currency <ISO3>`.
    With missing fields the command gives a local clarification without credentials.
    With complete fields it requires this buyer's credential and searches the
-   configured catalog, checking the provider's region, stock and denomination.
-   For `unsupported_face_currency`, identify the matched regional product and
-   its reported face currency. It cannot be quoted or purchased through this
-   flow. Stop before creating any invoice. Do not convert the amount.
+   configured catalog, checking the provider's region, stock, face currency and
+   denomination.
+   For `face_currency_mismatch`, the matched card is sold in the currency shown
+   in `otherCurrencyProducts`; ask the buyer whether they want that currency.
+   Do not convert the amount yourself.
    For `no_match`, explain that no configured card matches and stop. For
-   `confirm_product`, show the returned SKU(s), country and face value. Ask the
-   buyer to select one and confirm reserving an unpaid invoice before quoting.
+   `confirm_product`, show the returned SKU(s), country, face value and face
+   currency. Ask the buyer to select one and confirm reserving an unpaid invoice
+   before quoting.
 2. Generate a request UUID locally (for example `node -p 'crypto.randomUUID()'`).
    Keep it with this request. Run
-   `rozo-checkout gift quote <productId> <faceValueUsd> --request-id <uuid>`.
-   Retry the same request with the same UUID. Show the card face value,
-   provider price, service fee, total and expiry. Source network fees may vary.
+   `rozo-checkout gift quote <productId> <faceValue> --currency <ISO3> --request-id <uuid>`.
+   Retry the same request with the same UUID. Show the card face value with its
+   currency, the supplier quote in USDC (`supplierQuote`), the service fee, the
+   total in USDC and the expiry. These are separate amounts: never present the
+   face value as the USDC price. Source network fees may vary. If the Router
+   refuses to quote (for example `PROCUREMENT_DISABLED` because a fee, limit or
+   allowlist is not configured), stop; there is no payment link.
 3. Once the buyer accepts the quote and source coin, run
    `rozo-checkout gift order <quoteId> --with usdc-base --confirm`
    (substitute the chosen coin). Give the buyer the returned payment link.
@@ -202,13 +209,18 @@ flow below when the user already has an invoice to pay.
    Have the buyer reopen the payment page and send only the remaining amount
    on its specified network. Never ask a partially funded buyer to resend
    the full deposit. If top-up is unavailable, check status or contact support.
-   When available,
-   give the signed-in buyer their private `viewUrl` to open and claim. Do not
-   visit it for them or copy the provider link or code into chat.
-5. API-key owners without a browser session can run
-   `rozo-checkout gift reveal <orderId> --output <new-local-file> --confirm`
-   themselves. This consumes their one-time claim and saves it in a private
-   file. Never run reveal without the owner's explicit instruction.
+   When `claimable: true`, tell the buyer their card is ready to claim. The
+   claim link is private and is never printed; do not ask for it, and never
+   copy a provider link or code into chat.
+5. To claim, the owner runs (or explicitly tells you to run)
+   `rozo-checkout gift reveal <orderId> --output <new-local-file> --confirm`.
+   This consumes their one-time claim and saves it only in a new private file
+   (mode 600). Never run reveal without the owner's explicit instruction, and
+   never print the file. If reveal reports `GIFT_REVEAL_UNCONFIRMED`, check
+   status before anything else; do not retry blindly.
+
+`ROZO_BITREFILL_OWNER_KEY` must be set in the process environment for this
+buyer. It is deliberately not read from a `.env` file.
 
 ## Bitrefill invoice
 
