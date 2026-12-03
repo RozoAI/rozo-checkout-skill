@@ -84,7 +84,7 @@ You can also choose USDT on Solana. Review the invoice amount, total, network
 and expiry before confirming. Do not send funds until you confirm and the
 server returns the deposit instructions.
 
-Quick start: https://checkout.rozo.ai/agent.html
+Quick start: https://checkout.rozo.ai/openclaw
 
 
 ## What this is
