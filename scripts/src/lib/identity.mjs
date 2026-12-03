@@ -10,7 +10,7 @@
  *                 one payer. Delete the file to get a new one.
  *
  *   account_hash  lowercase hex sha256 of "rozo-acct-v1:" + OPENROUTER_API_KEY,
- *                 sent only when that key is present in the environment. Only
+ *                 sent only with explicit account attribution consent and an available key. Only
  *                 the API key is used: it is high-entropy, so the hash cannot
  *                 be reversed by guessing. A low-entropy account id is never
  *                 hashed, because the hash is visible to anyone holding an
@@ -73,16 +73,18 @@ function rawApiKey(env) {
  * The identity half of the attribution object: `{ install_id, account_hash? }`,
  * or `{}` when disabled. Never throws.
  */
-export function attributionIdentity(env = process.env) {
+export function attributionIdentity(env = process.env, source) {
   if (attributionDisabled(env)) return {};
   const out = {};
   try {
-    const id = getOrCreateInstallId();
-    if (isValidInstallId(id)) out.install_id = id;
+    if (env.ROZO_CHECKOUT_ANON_ID === 'on' || source === 'openclaw' || source === 'openclaw-first-touch') {
+      const id = getOrCreateInstallId();
+      if (isValidInstallId(id)) out.install_id = id;
+    }
   } catch {
     // Attribution is a convenience; a broken home directory must not stop a payment.
   }
-  const raw = rawApiKey(env);
+  const raw = env.ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION === 'on' ? rawApiKey(env) : null;
   if (raw) out.account_hash = hashAccount(raw);
   return out;
 }

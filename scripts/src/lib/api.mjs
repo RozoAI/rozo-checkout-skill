@@ -46,14 +46,14 @@ export const ATTRIBUTION_CLIENT = `rozo-checkout-skill/${PKG_VERSION}`;
  * (the --utm-source flag) wins over ROZO_CHECKOUT_UTM_SOURCE; an invalid or
  * empty value omits the key rather than falling back or failing.
  *
- * It also carries the anonymous `install_id` and, when an OpenRouter
- * identifier is present locally, its salted `account_hash` (identity.mjs).
+ * It also carries the anonymous `install_id` and, with separate explicit consent and a locally available
+ * OpenRouter key, its salted `account_hash` (identity.mjs).
  * ROZO_CHECKOUT_ANON_ID=off omits both.
  */
 export function buildAttribution({ utmSource, identity } = {}) {
   const raw = utmSource !== undefined ? utmSource : process.env.ROZO_CHECKOUT_UTM_SOURCE;
   const utm_source = normalizeUtmSource(raw);
-  const ids = identity ?? attributionIdentity();
+  const ids = identity ?? attributionIdentity(process.env, utm_source);
   return {
     client: ATTRIBUTION_CLIENT,
     ...(utm_source ? { utm_source } : {}),

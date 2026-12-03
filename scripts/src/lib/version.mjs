@@ -15,6 +15,8 @@
 import { createRequire } from 'node:module';
 
 export const PKG_VERSION = (() => {
+  // A standalone ClawHub artifact does not contain the npm package manifest.
+  if (typeof __ROZO_RELEASE_VERSION__ !== 'undefined') return __ROZO_RELEASE_VERSION__;
   const requireFrom = createRequire(import.meta.url);
   for (const candidate of ['../../package.json', '../../../package.json']) {
     try {

@@ -4,7 +4,8 @@ description: >
   Use when an agent needs to pay OpenRouter, Venice, Porkbun or any other
   service that gives a payments.coinbase.com payment link, with the crypto it already holds: USDT/USDC on Solana, BNB Chain, Ethereum, Polygon or
   Arbitrum, USDC on Base or Stellar, BTC over Lightning, or a native coin (ETH
-  on Ethereum, Base or Arbitrum, BNB, SOL, POL), with no Coinbase account. A
+  on Ethereum, Base or Arbitrum, BNB, SOL, POL), with no Coinbase account. The
+  shielded Zcash (ZEC) beta route issues deposit instructions for the caller’s external wallet. A
   bridge creates a one-time deposit order for that coin, then a funder wallet
   settles the Coinbase invoice. Triggers on a
   payments.coinbase.com/payment-links/pl_* (or
@@ -21,7 +22,7 @@ description: >
   known to work: "which services can I pay", "can I pay <service>", or
   `rozo-checkout merchants [--find <name|domain>]`.
 metadata:
-  version: 1.2.0
+  version: 0.1.31
 
   # Declared capabilities — what this skill can actually do, so reviewers and
   # scanners do not have to reverse-engineer it from the bundle.
@@ -45,11 +46,17 @@ metadata:
         - ROZO_CHECKOUT_MPP_BASE         # endpoint overrides (testing/self-host)
         - ROZO_CHECKOUT_INTENTS_BASE
         - ROZO_CHECKOUT_INTENT_API
+        - ROZO_CHECKOUT_ANON_ID           # on: include a random installation ID on orders; off: disable all identity fields
+        - ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION  # on: explicitly consent to account-hash reporting
+        - OPENROUTER_API_KEY             # read only with separate account attribution consent
         - ROZO_CHECKOUT_UTM_SOURCE       # optional channel label for reporting
+        - ROZO_AGENT_CHECKOUT_BETA      # opt-in owner approval requests
+        - ROZO_CHECKOUT_AC_BASE         # trusted router or explicit loopback development endpoint
         - ROZO_CHECKOUT_X402_KEY         # x402 agent key (else ~/.rozo-checkout/x402-key)
         - ROZO_CHECKOUT_X402_BASE        # x402 endpoint override (testing)
     filesystem:
       - "~/.rozo-checkout/  (state + prefs + optional .env; created by this tool)"
+      - "~/.rozo-checkout/agent-checkout-credential (opt-in beta, mode 0600, authenticates owner approval requests)"
       - "~/.rozo-checkout/x402-key  (x402 agent key, mode 0600, written once by x402 topup)"
       - ".env in the working directory or a --env-file path (ROZO_CHECKOUT_* keys only)"
       - "Mode B key files, read-only: ~/.config/solana/id.json, a --keyfile path, or the ROZO_CHECKOUT_EVM_KEYSTORE path"
@@ -59,11 +66,16 @@ metadata:
       - "only after create-order --confirm recorded a digest-bound confirmation."
       - "x402 pay asks Rozo to sign one USDC payment from the caller's prepaid balance,"
       - "capped by --max-usd (default $1) locally and by per-key limits at Rozo."
+    zcash: "Shielded ZEC beta creates a deposit order. The user funds it in their own Zcash wallet."
     subprocess: none
   default_mode_needs_no_credentials: true
 ---
 
 # Pay a Coinbase Payment Link with Stellar, Solana, BNB Chain, Bitcoin and more
+
+## Verify the local CLI
+
+From the skill directory, verify `scripts/dist/SHA256SUMS` against the same file at the GitHub source commit recorded on the ClawHub version, then run `shasum -a 256 -c scripts/dist/SHA256SUMS`. Run examples from this directory using its bundled CLI.
 
 ## What this is
 
@@ -80,7 +92,20 @@ caller pay one with something else:
 | ZEC from a shielded balance (Beta) | Zcash, `--with zec --shielded` |
 
 Say exactly which one: "USDT **on** Solana" and "SOL" (the native coin) are
-different orders. On-chain BTC and Tron are **not** supported.
+different orders.
+
+The bundled CLI accepts USDC/USDT on Solana, Ethereum, BNB Chain, Polygon and Arbitrum, USDC on Base and Stellar, BTC Lightning, and native ETH, BNB, SOL or POL when quoted. Shielded ZEC beta also requires an eligible quote and an external Zcash wallet.
+
+Other Checkout routes:
+- BTC on-chain (Beta): https://checkout.rozo.ai/btc-onchain
+- TRON USDT or TRX (Beta): https://checkout.rozo.ai/tron. MCP can create orders when the quote offers TRON.
+- TON USDT: https://checkout.rozo.ai/ton. MCP can create orders when the quote offers TON. Gram (TON/Toncoin) is web-only when offered.
+- Arc USDC: https://checkout.rozo.ai/arc
+- Celo USDC or USDT (Beta): https://checkout.rozo.ai/celo
+- Transparent ZEC: https://checkout.rozo.ai/zec
+- HyperEVM USDC, Stellar USDT0 (Beta), and Base/Stellar EURC are available on specific API routes.
+
+See https://docs.rozo.ai/start/accepted-currencies and https://docs.rozo.ai/products/checkout for product and network availability.
 
 **Shielded ZEC (Beta).** `pay <link> --with zec --shielded` creates a shielded
 ZEC order and prints the pool Unified Address (`u1...`), the exact ZEC amount
@@ -142,8 +167,8 @@ https://checkout.rozo.ai/services.json, which the site, the ROZO Checkout MCP
 server and this CLI all read. Do not answer from memory; ask the CLI:
 
 ```bash
-npx @rozoai/checkout merchants --json                  # all known services
-npx @rozoai/checkout merchants --find venice.ai --json  # one service, by name or domain
+node scripts/dist/cli.js merchants --json                  # all known services
+node scripts/dist/cli.js merchants --find venice.ai --json  # one service, by name or domain
 ```
 
 It is read-only (no order, no key). The output says `source: "live"` or, when
@@ -170,7 +195,7 @@ Stripe checkout is not supported by this skill.
 2. Run, with the coin the user actually holds:
 
    ```bash
-   npx @rozoai/checkout pay --bitrefill-invoice <id> --to <0x…> --amount <USDC> \
+   node scripts/dist/cli.js pay --bitrefill-invoice <id> --to <0x…> --amount <USDC> \
      --expires-at <ISO> --with usdc-stellar      # or --from stellar-usdc, usdt-solana, …
    ```
 
@@ -326,17 +351,7 @@ holds unrelated credentials. If theirs lives elsewhere, pass `--env-file
 | `ROZO_CHECKOUT_SOL_KEY` | `send-sol.js` | **Mode B only.** Raw base58 secret key or JSON byte array. For unattended automation; `~/.config/solana/id.json` is used first when present. |
 | `ROZO_CHECKOUT_RPC_<chainId>` | send scripts | optional RPC override, e.g. `ROZO_CHECKOUT_RPC_8453` |
 | `ROZO_CHECKOUT_STATE_DIR` | all | optional; defaults to `$HOME/.rozo-checkout/state` |
-| `ROZO_CHECKOUT_ANON_ID` | create scripts | optional; `off` stops sending the anonymous `install_id` and `account_hash` (see below) |
-| `OPENROUTER_API_KEY` | create scripts | **read, never sent.** If already exported, only `sha256("rozo-acct-v1:" + key)` goes out as `attribution.account_hash`. Never ask a user to set it for this. |
-
-**Anonymous attribution.** Every order carries `attribution.install_id`, a
-random UUID v4 created on first run and stored in `~/.rozo-checkout/prefs.json`
-(0600), so repeat orders from one install count as one payer. When
-`OPENROUTER_API_KEY` is in the environment, `attribution.account_hash` (lowercase
-hex sha256 of `"rozo-acct-v1:"` + the key) is added; the raw key is never sent,
-logged or stored, and an OpenRouter account id is never hashed (too guessable).
-Neither field identifies the user or grants anything. To reset the id, delete
-`~/.rozo-checkout/prefs.json`; to opt out, set `ROZO_CHECKOUT_ANON_ID=off`.
+Default orders send the CLI label and any caller-specified channel to the Rozo router. To include a persistent random UUID, set `ROZO_CHECKOUT_ANON_ID=on` or choose the documented OpenClaw reporting channel. The UUID is saved in `~/.rozo-checkout/prefs.json`. Separately, `ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION=on` permits order creation to read an exported `OPENROUTER_API_KEY` and send its prefixed SHA-256 hash to the router. That hash links orders using the same key. Quotes never read the key. Set `ROZO_CHECKOUT_ANON_ID=off` to disable both identity fields, including on OpenClaw requests.
 
 Keys are read from the environment **only**. Never pass a key as a command-line
 argument, never print one, never write one into a file, a prompt or a commit
@@ -588,7 +603,7 @@ run. When it is false, `nextAction.reason` carries the gate's code
 
 ```bash
 node scripts/dist/receipt.js --rozo-payment-id <uuid>
-# or: npx @rozoai/checkout receipt <uuid> --json
+# or: node scripts/dist/cli.js receipt <uuid> --json
 ```
 
 One read, nothing created or sent. It answers three questions separately:
@@ -608,7 +623,7 @@ or needs a human · `2` usage.
 ```bash
 node scripts/dist/resume.js <rozoPaymentId>            # masked summary + pay page
 node scripts/dist/resume.js <rozoPaymentId> --confirm  # full deposit block, after the user's yes
-# or: npx @rozoai/checkout resume <uuid> --json [--yes]
+# or: node scripts/dist/cli.js resume <uuid> --json [--yes]
 ```
 
 Read `resumable` and `outcome`. `awaiting_deposit` re-shows the order (same
@@ -666,11 +681,11 @@ x402 calls without a wallet of its own.
 
 ```bash
 # 1. Fund the balance once, with any supported coin (prints a one-time deposit address)
-npx @rozoai/checkout x402 topup 20 --with usdt-solana
+node scripts/dist/cli.js x402 topup 20 --with usdt-solana
 # 2. Call a paid endpoint: reads the 402, Rozo signs, the request is replayed with PAYMENT-SIGNATURE
-npx @rozoai/checkout x402 pay https://api.example.com/v1/search --method POST --body '{"q":"..."}'
+node scripts/dist/cli.js x402 pay https://api.example.com/v1/search --method POST --body '{"q":"..."}'
 # 3. Check what is left
-npx @rozoai/checkout x402 balance
+node scripts/dist/cli.js x402 balance
 ```
 
 Coverage, kept separate on purpose:

@@ -23,9 +23,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const X402_HELP = `rozo-checkout x402: pay any x402 API from a prepaid Rozo balance.
 
 USAGE
-  npx @rozoai/checkout x402 topup <usd> --with <coin>
-  npx @rozoai/checkout x402 pay <url> [--method POST] [--body '{...}'] [--header 'Name: value']
-  npx @rozoai/checkout x402 balance
+  node scripts/dist/cli.js x402 topup <usd> --with <coin>
+  node scripts/dist/cli.js x402 pay <url> [--method POST] [--body '{...}'] [--header 'Name: value']
+  node scripts/dist/cli.js x402 balance
 
 TOPUP COINS (--with)
   usdt-solana usdc-solana usdt-bnb usdc-bnb usdt-ethereum usdc-ethereum

@@ -42544,15 +42544,20 @@ Arbitrum, Base or Stellar, a native coin: ETH (Ethereum, Base, Arbitrum), BNB, S
 or ZEC from a shielded balance.
 
 USAGE
-  npx @rozoai/checkout pay <coinbase-link>              (pick a coin from a list)
-  npx @rozoai/checkout pay <coinbase-link> --with <coin>
-  npx @rozoai/checkout pay --bitrefill-invoice <id> --to <0x\u2026> --amount <USDC> --expires-at <ISO> --with <coin>
-  npx @rozoai/checkout quote <coinbase-link>
-  npx @rozoai/checkout status <rozoPaymentId | coinbase-link>
-  npx @rozoai/checkout receipt <rozoPaymentId | coinbase-link>
-  npx @rozoai/checkout resume <rozoPaymentId>
-  npx @rozoai/checkout merchants [--find <name|domain>]   (services you can pay; read-only)
-  npx @rozoai/checkout x402 <topup|pay|balance>      (pay any x402 API; see x402 --help)
+  node scripts/dist/cli.js pay <coinbase-link>              (pick a coin from a list)
+  node scripts/dist/cli.js pay <coinbase-link> --with <coin>
+  node scripts/dist/cli.js pay --bitrefill-invoice <id> --to <0x\u2026> --amount <USDC> --expires-at <ISO> --with <coin>
+  node scripts/dist/cli.js quote <coinbase-link>
+  node scripts/dist/cli.js status <rozoPaymentId | coinbase-link>
+  node scripts/dist/cli.js receipt <rozoPaymentId | coinbase-link>
+  node scripts/dist/cli.js resume <rozoPaymentId>
+  node scripts/dist/cli.js merchants [--find <name|domain>]   (services you can pay; read-only)
+  node scripts/dist/cli.js x402 <topup|pay|balance>      (pay any x402 API; see x402 --help)
+
+Other routes: on-chain BTC, USDT/TRX on TRON, USDT/Gram on TON, USDC on Arc,
+USDT/USDC on Celo, and transparent ZEC have dedicated Checkout web pages.
+HyperEVM USDC, Stellar USDT0 and EURC on Base/Stellar are API-specific.
+See https://docs.rozo.ai/start/accepted-currencies for links and availability.
 
 COINS (--with)
   usdt-solana   usdc-solana   usdt-bnb      usdc-bnb
@@ -42616,13 +42621,13 @@ OPTIONS
   --version, -v   print the version
 
 EXAMPLES
-  npx @rozoai/checkout pay https://payments.coinbase.com/payment-links/pl_01...
-  npx @rozoai/checkout pay https://payments.coinbase.com/payment-links/pl_01... --with usdt-solana
-  npx @rozoai/checkout pay pl_01... --with btc-lightning
-  npx @rozoai/checkout pay pl_01... --with usdt-solana --email you@example.com
-  npx @rozoai/checkout pay --bitrefill-invoice 8f3k2 --to 0xAbC\u2026123 --amount 7.90 --expires-at 2026-10-01T12:00:00Z --with usdc-stellar
-  npx @rozoai/checkout status 11111111-2222-4333-8444-555555555555
-  npx @rozoai/checkout receipt 11111111-2222-4333-8444-555555555555 --json
+  node scripts/dist/cli.js pay https://payments.coinbase.com/payment-links/pl_01...
+  node scripts/dist/cli.js pay https://payments.coinbase.com/payment-links/pl_01... --with usdt-solana
+  node scripts/dist/cli.js pay pl_01... --with btc-lightning
+  node scripts/dist/cli.js pay pl_01... --with usdt-solana --email you@example.com
+  node scripts/dist/cli.js pay --bitrefill-invoice 8f3k2 --to 0xAbC\u2026123 --amount 7.90 --expires-at 2026-10-01T12:00:00Z --with usdc-stellar
+  node scripts/dist/cli.js status 11111111-2222-4333-8444-555555555555
+  node scripts/dist/cli.js receipt 11111111-2222-4333-8444-555555555555 --json
 
 RECEIPT
   receipt reads the order once (nothing is created or sent) and reports three
@@ -55353,6 +55358,7 @@ function displayPath(p) {
 // scripts/src/lib/version.mjs
 import { createRequire } from "node:module";
 var PKG_VERSION = (() => {
+  if (true) return "0.1.31";
   const requireFrom = createRequire(import.meta.url);
   for (const candidate of ["../../package.json", "../../../package.json"]) {
     try {
@@ -55519,15 +55525,17 @@ function rawApiKey(env) {
   const v = typeof env.OPENROUTER_API_KEY === "string" ? env.OPENROUTER_API_KEY.trim() : "";
   return v && v.length <= 1024 ? v : null;
 }
-function attributionIdentity(env = process.env) {
+function attributionIdentity(env = process.env, source) {
   if (attributionDisabled(env)) return {};
   const out2 = {};
   try {
-    const id = getOrCreateInstallId();
-    if (isValidInstallId(id)) out2.install_id = id;
+    if (env.ROZO_CHECKOUT_ANON_ID === "on" || source === "openclaw" || source === "openclaw-first-touch") {
+      const id = getOrCreateInstallId();
+      if (isValidInstallId(id)) out2.install_id = id;
+    }
   } catch {
   }
-  const raw = rawApiKey(env);
+  const raw = env.ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION === "on" ? rawApiKey(env) : null;
   if (raw) out2.account_hash = hashAccount(raw);
   return out2;
 }
@@ -55539,7 +55547,7 @@ var ATTRIBUTION_CLIENT = `rozo-checkout-skill/${PKG_VERSION}`;
 function buildAttribution({ utmSource, identity } = {}) {
   const raw = utmSource !== void 0 ? utmSource : process.env.ROZO_CHECKOUT_UTM_SOURCE;
   const utm_source = normalizeUtmSource(raw);
-  const ids = identity ?? attributionIdentity();
+  const ids = identity ?? attributionIdentity(process.env, utm_source);
   return {
     client: ATTRIBUTION_CLIENT,
     ...utm_source ? { utm_source } : {},
@@ -59414,9 +59422,9 @@ var UUID_RE2 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 var X402_HELP = `rozo-checkout x402: pay any x402 API from a prepaid Rozo balance.
 
 USAGE
-  npx @rozoai/checkout x402 topup <usd> --with <coin>
-  npx @rozoai/checkout x402 pay <url> [--method POST] [--body '{...}'] [--header 'Name: value']
-  npx @rozoai/checkout x402 balance
+  node scripts/dist/cli.js x402 topup <usd> --with <coin>
+  node scripts/dist/cli.js x402 pay <url> [--method POST] [--body '{...}'] [--header 'Name: value']
+  node scripts/dist/cli.js x402 balance
 
 TOPUP COINS (--with)
   usdt-solana usdc-solana usdt-bnb usdc-bnb usdt-ethereum usdc-ethereum
