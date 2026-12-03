@@ -1144,10 +1144,13 @@ async function cmdX402(opts) {
       if (d.amount) out(`    Amount   ${bold(String(d.amount))}`);
       out(`    BOLT11   ${payload.deposit.lnInvoice}`);
     } else {
-      out(`    Amount   ${bold(`${d.amount ?? '?'} ${d.token ?? ''}`.trim())}`);
+      // runTopup refuses a deposit without a positive amount, so it is always set.
+      out(`    Amount   ${bold(`${d.amount} ${d.token ?? ''}`.trim())}`);
       if (d.chain) out(`    Chain    ${bold(String(d.chain))}`);
       // Full address from the live response, never retyped.
       out(`    Address  ${bold(payload.deposit.address)}`);
+      // Stellar memos arrive with memoType MEMO_TEXT set by runTopup; the type
+      // is printed because a numeric-looking memo sent as MEMO_ID is lost.
       if (d.memo) out(`    Memo     ${bold(String(d.memo))}  ${red(`(required${d.memoType ? `, ${d.memoType}` : ''})`)}`);
     }
     if (d.expiresAt) out(`    Expires  ${d.expiresAt}`);

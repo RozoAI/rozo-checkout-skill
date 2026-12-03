@@ -3,14 +3,14 @@ name: rozo-checkout
 description: >
   Quote my OpenRouter link in USDT on BNB Chain or Solana and wait for my confirmation.
   OpenClaw quick start: https://checkout.rozo.ai/openclaw?utm_source=clawhub&utm_medium=skill_listing&utm_campaign=openclaw
-  Install with clawhub install @shawnmuggle/rozo-checkout --version 0.1.36.
+  Install with clawhub install @shawnmuggle/rozo-checkout --version 0.1.37.
   Pay Coinbase links and sessions or Bitrefill invoices with supported stablecoins,
   native coins, BTC Lightning or quote-gated shielded ZEC (Beta, external wallet).
   Optional wallet signing and prepaid x402 payments can spend funds.
   Selecting OpenClaw attribution links payments using a persistent install ID.
   Credential-derived attribution requires separate explicit consent.
 metadata:
-  version: 0.1.36
+  version: 0.1.37
 
   # Declared capabilities — what this skill can actually do, so reviewers and
   # scanners do not have to reverse-engineer it from the bundle.
@@ -65,10 +65,10 @@ metadata:
 
 [OpenClaw quick start](https://checkout.rozo.ai/openclaw?utm_source=clawhub&utm_medium=skill_listing&utm_campaign=openclaw)
 
-Open the [ClawHub security audit](https://clawhub.ai/shawnmuggle/skills/rozo-checkout/security-audit) and select the published version you reviewed. Install that exact version in your OpenClaw workspace, as shown for v0.1.36 below.
+Open the [ClawHub security audit](https://clawhub.ai/shawnmuggle/skills/rozo-checkout/security-audit) and select the published version you reviewed. Install that exact version in your OpenClaw workspace, as shown for v0.1.37 below.
 
 ```bash
-clawhub install @shawnmuggle/rozo-checkout --version 0.1.36
+clawhub install @shawnmuggle/rozo-checkout --version 0.1.37
 ```
 
 Paste a fresh OpenRouter crypto payment link into this prompt:
@@ -707,15 +707,16 @@ How `x402 pay` works, and what it guarantees:
    never sees the request body, your headers, or the API keys you send to that
    service; it only sees the one `accepts` entry it is asked to sign.
 2. On a 402 it parses the challenge (x402 v2 `PAYMENT-REQUIRED` header, or a
-   v1 JSON body), keeps only exact USDC on Base, refuses anything above
-   `--max-usd` (default 1.00) and any `payTo` on the compromised-wallet list.
+   v2 JSON body), keeps only exact USDC on Base, compares the `amount` field
+   to `--max-usd` (default 1.00) and refuses anything above it, and refuses
+   any `payTo` on the compromised-wallet list. An x402 v1 challenge gets
+   `X402_UNSUPPORTED_VERSION` locally; nothing is signed or charged.
 3. It generates one `idempotencyKey` (UUID) and calls `POST /v1/x402/sign`.
    Transient failures are retried with the **same** key, so a timeout after
    Rozo already debited the balance returns the same signature instead of
    charging twice. The key is printed; pass it back with `--idempotency-key`
    if a run is interrupted.
-4. It replays the original request with `PAYMENT-SIGNATURE` (v1: `X-PAYMENT`)
-   and prints the response body on stdout; the payment summary and the
+4. It replays the original request with `PAYMENT-SIGNATURE` and prints the response body on stdout; the payment summary and the
    settlement tx go to stderr (or all of it in `--json`).
 
 Agent rules:
@@ -724,6 +725,11 @@ Agent rules:
   `~/.rozo-checkout/x402-key` (mode 0600) and never prints it in full. That key
   owns the balance; do not paste it anywhere. `ROZO_CHECKOUT_X402_KEY`
   overrides the file.
+- `x402 topup` checks the deposit like a checkout order: a missing or
+  non-positive amount aborts with `DEPOSIT_INCOMPLETE`, and a Stellar deposit
+  without its memo aborts with `DEPOSIT_MEMO_REQUIRED`; the address is then
+  withheld. A Stellar memo is always `MEMO_TEXT`; tell the user to send it as
+  text, even when it looks numeric.
 - Rozo enforces per-key limits (per payment and per day). Set `--max-usd` to
   the most the user agreed to pay for this one call.
 - `X402_PAYER_DISABLED` ("x402 payer not enabled") means the payer is off for

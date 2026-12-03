@@ -143,7 +143,7 @@ test('parseChallenge: v2 PAYMENT-REQUIRED header', () => {
   assert.equal(parsed.resource.url, `${ORIGIN}/paid`);
 });
 
-test('parseChallenge: v1 JSON body with short network names', () => {
+test('parseChallenge: a v1 JSON body is read (error text kept) but never selected for payment', () => {
   const body = JSON.stringify({
     x402Version: 1,
     error: 'X-PAYMENT header is required',
@@ -154,10 +154,34 @@ test('parseChallenge: v1 JSON body with short network names', () => {
   const parsed = x402.parseChallenge({ status: 402, getHeader: () => null, bodyText: body });
   assert.equal(parsed.x402Version, 1);
   assert.equal(parsed.source, 'body');
-  const opt = x402.selectRequirement(parsed, { budgetAtomic: 1_000_000n });
-  assert.equal(opt.network, x402.NETWORK_BASE);
-  assert.equal(opt.amountUsd, '0.005');
-  assert.equal(x402.paymentHeaderName(parsed.x402Version), 'X-PAYMENT');
+  assert.equal(parsed.error, 'X-PAYMENT header is required');
+  assert.throws(
+    () => x402.selectRequirement(parsed, { budgetAtomic: 1_000_000n }),
+    (e) => e.code === 'X402_UNSUPPORTED_VERSION' && /version 2 only/.test(e.message) && e.details.x402Version === 1,
+  );
+  // A body with no version is treated as v1 and refused the same way.
+  const unversioned = x402.parseChallenge({ status: 402, getHeader: () => null, bodyText: JSON.stringify({ accepts: [v2Requirement()] }) });
+  assert.throws(() => x402.selectRequirement(unversioned, { budgetAtomic: 1_000_000n }), (e) => e.code === 'X402_UNSUPPORTED_VERSION');
+});
+
+test('selectRequirement: the amount is read from "amount" only, never maxAmountRequired', () => {
+  // A v2 entry carrying only the v1 field has no amount the signer would settle.
+  const onlyV1Field = { ...v2Requirement(), amount: undefined, maxAmountRequired: '5000' };
+  assert.equal(x402.classifyRequirement(onlyV1Field).supported, false);
+  assert.match(x402.classifyRequirement(onlyV1Field).reason, /missing or invalid amount/);
+  assert.throws(
+    () => x402.selectRequirement(v2Challenge([onlyV1Field]), { budgetAtomic: 1_000_000n }),
+    (e) => e.code === 'X402_UNSUPPORTED',
+  );
+  // Both present and disagreeing: the budget is checked against `amount`.
+  const both = v2Requirement({ amount: '2000000', maxAmountRequired: '1' });
+  assert.throws(
+    () => x402.selectRequirement(v2Challenge([both]), { budgetAtomic: 1_000_000n }),
+    (e) => e.code === 'X402_OVER_BUDGET' && e.details.askedUsd === '2.00',
+  );
+  assert.equal(x402.selectRequirement(v2Challenge([both]), { budgetAtomic: 2_000_000n }).amountAtomic, 2_000_000n);
+  // v1 short network names are not mapped any more.
+  assert.equal(x402.classifyRequirement(v2Requirement({ network: 'base' })).supported, false);
 });
 
 test('parseChallenge: 402 without requirements is X402_BAD_CHALLENGE', () => {
@@ -210,8 +234,6 @@ test('classifyRequirement: Solana USDC is recognized but unsupported, "coming la
   assert.equal(c.supported, false);
   assert.equal(c.network, x402.NETWORK_SOLANA);
   assert.match(c.reason, /Solana payment leg is coming later/);
-  // v1 short name maps to the same CAIP-2 network
-  assert.equal(x402.classifyRequirement({ scheme: 'exact', network: 'solana', maxAmountRequired: '1000', asset: x402.USDC_ASSET[x402.NETWORK_SOLANA], payTo: SELLER_SOL }).network, x402.NETWORK_SOLANA);
 });
 
 test('selectRequirement: Solana-only endpoint is X402_UNSUPPORTED with a "coming later" hint', () => {
@@ -337,23 +359,21 @@ test('pay: 402 -> /sign (key, accepts, budget, idempotencyKey) -> replay with PA
   assert.doesNotMatch(JSON.stringify(replay.headers), /ak_test/);
 }));
 
-test('pay: x402 v1 challenge is replayed with X-PAYMENT', withKey(async () => {
+test('pay: an x402 v1 challenge is refused locally; Rozo is never asked to sign', withKey(async () => {
   resetServer();
-  state.routes['GET /v1paid'] = (req) =>
-    req.headers['x-payment']
-      ? { status: 200, body: { ok: true } }
-      : {
-          status: 402,
-          body: {
-            x402Version: 1,
-            accepts: [{ scheme: 'exact', network: 'base', maxAmountRequired: '1000', asset: x402.USDC_ASSET[x402.NETWORK_BASE], payTo: SELLER_EVM }],
-          },
-        };
+  state.routes['GET /v1paid'] = {
+    status: 402,
+    body: {
+      x402Version: 1,
+      accepts: [{ scheme: 'exact', network: 'base', maxAmountRequired: '1000', asset: x402.USDC_ASSET[x402.NETWORK_BASE], payTo: SELLER_EVM }],
+    },
+  };
   state.routes['POST /v1/x402/sign'] = { status: 200, body: { paymentSignature: 'V1SIG' } };
-  const out = await flows.runPay({ url: `${ORIGIN}/v1paid` }, { sleep: noSleep });
-  assert.equal(out.paid, true);
-  assert.equal(out.payment.network, x402.NETWORK_BASE);
-  assert.equal(state.calls.at(-1).headers['x-payment'], 'V1SIG');
+  await assert.rejects(
+    flows.runPay({ url: `${ORIGIN}/v1paid` }, { sleep: noSleep }),
+    (e) => e.code === 'X402_UNSUPPORTED_VERSION' && /Nothing was charged/.test(e.message),
+  );
+  assert.deepEqual(state.calls.map((c) => c.key), ['GET /v1paid']);
 }));
 
 test('pay: transient /sign failures are retried with the SAME idempotencyKey', withKey(async () => {
@@ -615,19 +635,13 @@ test('pay: replay failing after signing keeps the idempotencyKey (no silent seco
 
 test('pay: the request URL (query may hold seller credentials) is never sent to Rozo', withKey(async () => {
   resetServer();
-  // v1 challenge with no top-level resource
-  state.routes['GET /v1paid'] = (req) =>
-    req.headers['x-payment']
+  // v2 challenge in a JSON body with no top-level resource
+  state.routes['GET /noresource'] = (req) =>
+    req.headers['payment-signature']
       ? { status: 200, body: { ok: true } }
-      : {
-          status: 402,
-          body: {
-            x402Version: 1,
-            accepts: [{ scheme: 'exact', network: 'base', maxAmountRequired: '1000', asset: x402.USDC_ASSET[x402.NETWORK_BASE], payTo: SELLER_EVM }],
-          },
-        };
+      : { status: 402, body: { x402Version: 2, accepts: [v2Requirement({ amount: '1000' })] } };
   state.routes['POST /v1/x402/sign'] = { status: 200, body: { paymentSignature: 'S' } };
-  await flows.runPay({ url: `${ORIGIN}/v1paid?api_key=seller-secret-123` }, { sleep: noSleep });
+  await flows.runPay({ url: `${ORIGIN}/noresource?api_key=seller-secret-123` }, { sleep: noSleep });
   const sign = state.calls.find((c) => c.key === 'POST /v1/x402/sign');
   assert.doesNotMatch(sign.body, /seller-secret-123|api_key/);
   assert.equal('resource' in JSON.parse(sign.body), false);
@@ -657,6 +671,88 @@ test('topup: a deposit for a different coin than requested is withheld', withKey
     flows.runTopup({ amountUsd: '20', coin: 'usdt-solana' }),
     (e) => e.code === 'X402_TOPUP_MISMATCH' && !JSON.stringify(e).includes(SELLER_EVM),
   );
+}));
+
+const STELLAR_HUB = 'G' + 'A'.repeat(55);
+
+test('topup: a Stellar deposit without its memo is withheld (address never returned)', withKey(async () => {
+  for (const memo of [undefined, null, '', '   ', 12345]) {
+    resetServer();
+    state.routes['POST /v1/x402/topup'] = {
+      status: 200,
+      body: { paymentId: 'pay_s1', deposit: { chainId: '1500', tokenSymbol: 'USDC', address: STELLAR_HUB, amount: '20', ...(memo === undefined ? {} : { memo }) } },
+    };
+    await assert.rejects(
+      flows.runTopup({ amountUsd: '20', coin: 'usdc-stellar' }),
+      (e) => e.code === 'DEPOSIT_MEMO_REQUIRED' && /address is withheld/.test(e.message) && !JSON.stringify({ m: e.message, d: e.details }).includes(STELLAR_HUB),
+      `memo ${JSON.stringify(memo)}`,
+    );
+  }
+}));
+
+test('topup: a Stellar deposit always states memo type MEMO_TEXT, even for a numeric-looking memo', withKey(async () => {
+  for (const memoType of [undefined, 'text', 'MEMO_TEXT']) {
+    resetServer();
+    state.routes['POST /v1/x402/topup'] = {
+      status: 200,
+      body: { paymentId: 'pay_s2', deposit: { chainId: '1500', tokenSymbol: 'USDC', address: STELLAR_HUB, amount: '20.2', memo: '65371582', ...(memoType ? { memoType } : {}) } },
+    };
+    const out = await flows.runTopup({ amountUsd: '20', coin: 'usdc-stellar' });
+    assert.equal(out.deposit.address, STELLAR_HUB);
+    assert.equal(out.deposit.memo, '65371582');
+    assert.equal(out.deposit.memoType, 'MEMO_TEXT');
+  }
+  // A different stated type is refused rather than overwritten.
+  resetServer();
+  state.routes['POST /v1/x402/topup'] = {
+    status: 200,
+    body: { paymentId: 'pay_s3', deposit: { chainId: '1500', tokenSymbol: 'USDC', address: STELLAR_HUB, amount: '20', memo: '65371582', memoType: 'MEMO_ID' } },
+  };
+  await assert.rejects(
+    flows.runTopup({ amountUsd: '20', coin: 'usdc-stellar' }),
+    (e) => e.code === 'DEPOSIT_MEMO_TYPE' && !e.message.includes(STELLAR_HUB),
+  );
+}));
+
+test('bundled CLI topup prints the Stellar memo with MEMO_TEXT, and no address when the memo is missing', withKey(async () => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const run = promisify(execFile);
+  const args = ['scripts/dist/cli.js', 'x402', 'topup', '20', '--with', 'usdc-stellar'];
+  resetServer();
+  state.routes['POST /v1/x402/topup'] = {
+    status: 200,
+    body: { paymentId: 'pay_c1', deposit: { chainId: '1500', tokenSymbol: 'USDC', address: STELLAR_HUB, amount: '20.2', memo: '65371582' } },
+  };
+  const ok = (await run(process.execPath, args)).stdout;
+  assert.match(ok, /Amount\s+20\.2 USDC/);
+  assert.match(ok, /Memo\s+65371582\s+\(required, MEMO_TEXT\)/);
+  assert.ok(ok.includes(STELLAR_HUB));
+
+  resetServer();
+  state.routes['POST /v1/x402/topup'] = {
+    status: 200,
+    body: { paymentId: 'pay_c2', deposit: { chainId: '1500', tokenSymbol: 'USDC', address: STELLAR_HUB, amount: '20.2' } },
+  };
+  await assert.rejects(run(process.execPath, args), (e) => {
+    const all = `${e.stdout}${e.stderr}`;
+    return /DEPOSIT_MEMO_REQUIRED|requires a memo/.test(all) && !all.includes(STELLAR_HUB);
+  });
+}));
+
+test('topup: a missing, zero, negative or unparsable deposit amount is withheld', withKey(async () => {
+  for (const amount of [undefined, null, '', '0', '0.00', '-5', 'abc', '1e2']) {
+    resetServer();
+    state.routes['POST /v1/x402/topup'] = {
+      status: 200,
+      body: { paymentId: 'pay_a1', deposit: { chainId: '900', tokenSymbol: 'USDT', address: SELLER_SOL, ...(amount === undefined ? {} : { amount }) } },
+    };
+    await assert.rejects(
+      flows.runTopup({ amountUsd: '20', coin: 'usdt-solana' }),
+      (e) => e.code === 'DEPOSIT_INCOMPLETE' && /address is withheld/.test(e.message) && !e.message.includes(SELLER_SOL),
+      `amount ${JSON.stringify(amount)}`,
+    );
+  }
 }));
 
 test('pay: a 503 X402_RETRY is retried with the same key; X402_PAYER_SHADOW is "not enabled yet"', withKey(async () => {

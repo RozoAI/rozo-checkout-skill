@@ -55400,7 +55400,7 @@ function displayPath(p) {
 // scripts/src/lib/version.mjs
 import { createRequire } from "node:module";
 var PKG_VERSION = (() => {
-  if (true) return "0.1.36";
+  if (true) return "0.1.37";
   const requireFrom = createRequire(import.meta.url);
   for (const candidate of ["../../package.json", "../../../package.json"]) {
     try {
@@ -59655,10 +59655,6 @@ var USDC_ASSET = {
 var USDC_DECIMALS2 = 6;
 var PAYABLE_NETWORKS = /* @__PURE__ */ new Set([NETWORK_BASE]);
 var SOLANA_COMING_LATER = "Solana payment leg is coming later";
-var V1_NETWORK_ALIASES = {
-  base: NETWORK_BASE,
-  solana: NETWORK_SOLANA
-};
 function networkFamily(network) {
   if (network === NETWORK_BASE) return "evm";
   if (network === NETWORK_SOLANA) return "solana";
@@ -59720,7 +59716,7 @@ function parseChallenge({ status, getHeader, bodyText }) {
   };
 }
 function atomicAmount(req) {
-  const raw = req?.amount ?? req?.maxAmountRequired;
+  const raw = req?.amount;
   if (raw === null || raw === void 0) return null;
   const s = String(raw).trim();
   if (!/^\d+$/.test(s)) return null;
@@ -59743,7 +59739,7 @@ function usdToAtomic(value) {
 }
 function classifyRequirement(req) {
   if (!req || typeof req !== "object") return { supported: false, reason: "not an object" };
-  const network = V1_NETWORK_ALIASES[req.network] ?? req.network;
+  const network = req.network;
   if (req.scheme !== "exact") {
     return { supported: false, reason: `scheme ${req.scheme} (only exact)`, network };
   }
@@ -59779,6 +59775,13 @@ function classifyRequirement(req) {
   };
 }
 function selectRequirement(challenge2, { budgetAtomic, prefer } = {}) {
+  if (Number(challenge2?.x402Version) !== 2) {
+    throw new SkillError(
+      "X402_UNSUPPORTED_VERSION",
+      `This endpoint uses x402 version ${challenge2?.x402Version ?? "?"}; Rozo pays x402 version 2 only (PAYMENT-REQUIRED header with an "amount" field). Nothing was charged.`,
+      { x402Version: challenge2?.x402Version ?? null }
+    );
+  }
   const classified = challenge2.accepts.map(classifyRequirement);
   const supported = classified.filter((c2) => c2.supported).map((c2) => c2.option);
   if (supported.length === 0) {
@@ -60031,6 +60034,33 @@ async function runTopup({ amountUsd, coin }, { fetchImpl, blacklist } = {}) {
     throw new SkillError("X402_BAD_TOPUP", "Rozo returned a topup order without a deposit address.", {
       orderId: deposit.orderId
     });
+  }
+  const verdict = validateDepositInstructions({
+    chainId: preset.chain,
+    tokenSymbol: preset.token,
+    receiverAddress: deposit.address,
+    receiverMemo: typeof deposit.memo === "string" ? deposit.memo : null,
+    lnInvoice: deposit.lnInvoice,
+    amount: deposit.amount
+  });
+  if (!verdict.ok) {
+    throw new SkillError(
+      verdict.code,
+      `${verdict.reason} Do not send anything; the address is withheld.`,
+      { orderId: deposit.orderId }
+    );
+  }
+  if (chainFamily(preset.chain) === "stellar") {
+    const stated = deposit.memoType === null || deposit.memoType === void 0 ? "" : String(deposit.memoType).trim();
+    if (stated && !/^(memo_)?text$/i.test(stated)) {
+      throw new SkillError(
+        "DEPOSIT_MEMO_TYPE",
+        `Rozo described the Stellar memo as ${stated}, but deposits are matched as ${STELLAR_MEMO_TYPE} only. Do not send anything; the address is withheld.`,
+        { orderId: deposit.orderId }
+      );
+    }
+    deposit.memo = verdict.memo;
+    deposit.memoType = STELLAR_MEMO_TYPE;
   }
   if (deposit.address) {
     const family = /^0x[0-9a-fA-F]{40}$/.test(deposit.address) ? "evm" : preset.chain === "900" ? "solana" : "other";
@@ -62253,7 +62283,7 @@ async function cmdX402(opts) {
       if (d.amount) out(`    Amount   ${bold(String(d.amount))}`);
       out(`    BOLT11   ${payload.deposit.lnInvoice}`);
     } else {
-      out(`    Amount   ${bold(`${d.amount ?? "?"} ${d.token ?? ""}`.trim())}`);
+      out(`    Amount   ${bold(`${d.amount} ${d.token ?? ""}`.trim())}`);
       if (d.chain) out(`    Chain    ${bold(String(d.chain))}`);
       out(`    Address  ${bold(payload.deposit.address)}`);
       if (d.memo) out(`    Memo     ${bold(String(d.memo))}  ${red(`(required${d.memoType ? `, ${d.memoType}` : ""})`)}`);
