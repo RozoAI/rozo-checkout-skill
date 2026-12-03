@@ -41448,6 +41448,22 @@ process.on("warning", (warning) => {
 import readline2 from "node:readline";
 import { createRequire as createRequire2 } from "node:module";
 
+// scripts/src/lib/boolean-flag.mjs
+function booleanFlag(argv, index2, ErrorType) {
+  const token = argv[index2];
+  const equal = token.indexOf("=");
+  let value;
+  if (equal !== -1) {
+    value = token.slice(equal + 1);
+  } else if (/^(?:true|false|on|off|yes|no|0|1)$/i.test(argv[index2 + 1] ?? "")) {
+    value = argv[++index2];
+  }
+  if (value !== void 0 && value !== "true" && value !== "false") {
+    throw new ErrorType("BAD_VALUE", `${token.split("=")[0]} accepts only true or false.`);
+  }
+  return { enabled: value !== "false", index: index2 };
+}
+
 // scripts/src/lib/support.mjs
 var SUPPORT = Object.freeze({
   email: "hi@rozo.ai",
@@ -41618,7 +41634,17 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith("--")) {
-      const key = a.slice(2);
+      const key = a.slice(2).split("=", 1)[0];
+      if (["send", "confirm", "dry-run"].includes(key)) {
+        const flag = booleanFlag(argv, i, SkillError);
+        out2[key] = flag.enabled;
+        i = flag.index;
+        continue;
+      }
+      if (a.includes("=")) {
+        out2[key] = a.slice(a.indexOf("=") + 1);
+        continue;
+      }
       const next = argv[i + 1];
       if (next === void 0 || next.startsWith("--")) {
         out2[key] = true;
@@ -41629,6 +41655,10 @@ function parseArgs(argv) {
     } else {
       out2._.push(a);
     }
+  }
+  const hasNamedTarget = ["rozo-payment-id", "link-id", "url", "invoice-id"].some((key) => key in out2);
+  if (out2._.length > (hasNamedTarget ? 0 : 1)) {
+    throw new SkillError("BAD_VALUE", "Unexpected additional command argument.");
   }
   return out2;
 }
@@ -42325,7 +42355,9 @@ function parseCliArgs(argv) {
         key = key.slice(0, eq);
       }
       if (BOOLEAN_FLAGS.has(key)) {
-        flags[key] = value === void 0 ? true : value !== "false";
+        const flag = booleanFlag(argv, i, CliError);
+        flags[key] = flag.enabled;
+        i = flag.index;
         continue;
       }
       if (VALUE_FLAGS.has(key)) {
@@ -42358,6 +42390,7 @@ function parseCliArgs(argv) {
       `Unknown command "${command}". Expected one of: ${COMMANDS.join(", ")}.`
     );
   }
+  if (positional.length > 2) throw new CliError("BAD_VALUE", "Unexpected additional command argument.");
   const target = positional[1];
   const json = Boolean(flags.json);
   if (flags.find !== void 0 && command !== "merchants") {
@@ -55367,7 +55400,7 @@ function displayPath(p) {
 // scripts/src/lib/version.mjs
 import { createRequire } from "node:module";
 var PKG_VERSION = (() => {
-  if (true) return "0.1.35";
+  if (true) return "0.1.36";
   const requireFrom = createRequire(import.meta.url);
   for (const candidate of ["../../package.json", "../../../package.json"]) {
     try {
@@ -59492,11 +59525,10 @@ function parseX402Args(argv) {
         value = key.slice(eq + 1);
         key = key.slice(0, eq);
       }
-      if (key === "preauthorized" && value !== void 0 && value !== "true" && value !== "false") {
-        throw new CliError("BAD_VALUE", "--preauthorized accepts only true or false.");
-      }
       if (BOOLEAN.has(key)) {
-        flags[key] = value === void 0 ? true : value !== "false";
+        const flag = booleanFlag(argv, i, CliError);
+        flags[key] = flag.enabled;
+        i = flag.index;
         continue;
       }
       if (VALUE.has(key)) {
@@ -59529,6 +59561,7 @@ function parseX402Args(argv) {
   if (!X402_SUBCOMMANDS.includes(sub)) {
     throw new CliError("UNKNOWN_COMMAND", `Unknown x402 command "${sub}". Expected one of: ${X402_SUBCOMMANDS.join(", ")}.`);
   }
+  if (positional.length > 3) throw new CliError("BAD_VALUE", "Unexpected additional x402 argument.");
   if (sub !== "pay" && ("dry-run" in flags || "confirm-plan" in flags || "preauthorized" in flags)) {
     throw new CliError("BAD_VALUE", "Payment preview and approval flags apply only to x402 pay. No top-up was created.");
   }

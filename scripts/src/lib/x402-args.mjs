@@ -11,6 +11,7 @@
  * not overlap with the checkout `pay` command.
  */
 
+import { booleanFlag } from './boolean-flag.mjs';
 import { CliError } from './cli-args.mjs';
 
 export const X402_SUBCOMMANDS = ['topup', 'pay', 'balance'];
@@ -65,11 +66,10 @@ export function parseX402Args(argv) {
         value = key.slice(eq + 1);
         key = key.slice(0, eq);
       }
-      if (key === 'preauthorized' && value !== undefined && value !== 'true' && value !== 'false') {
-        throw new CliError('BAD_VALUE', '--preauthorized accepts only true or false.');
-      }
       if (BOOLEAN.has(key)) {
-        flags[key] = value === undefined ? true : value !== 'false';
+        const flag = booleanFlag(argv, i, CliError);
+        flags[key] = flag.enabled;
+        i = flag.index;
         continue;
       }
       if (VALUE.has(key)) {
@@ -105,6 +105,7 @@ export function parseX402Args(argv) {
     throw new CliError('UNKNOWN_COMMAND', `Unknown x402 command "${sub}". Expected one of: ${X402_SUBCOMMANDS.join(', ')}.`);
   }
 
+  if (positional.length > 3) throw new CliError('BAD_VALUE', 'Unexpected additional x402 argument.');
   if (sub !== 'pay' && ('dry-run' in flags || 'confirm-plan' in flags || 'preauthorized' in flags)) {
     throw new CliError('BAD_VALUE', 'Payment preview and approval flags apply only to x402 pay. No top-up was created.');
   }

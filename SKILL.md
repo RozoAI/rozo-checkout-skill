@@ -3,14 +3,14 @@ name: rozo-checkout
 description: >
   Quote my OpenRouter link in USDT on BNB Chain or Solana and wait for my confirmation.
   OpenClaw quick start: https://checkout.rozo.ai/openclaw?utm_source=clawhub&utm_medium=skill_listing&utm_campaign=openclaw
-  Install with clawhub install @shawnmuggle/rozo-checkout --version 0.1.35.
+  Install with clawhub install @shawnmuggle/rozo-checkout --version 0.1.36.
   Pay Coinbase links and sessions or Bitrefill invoices with supported stablecoins,
   native coins, BTC Lightning or quote-gated shielded ZEC (Beta, external wallet).
   Optional wallet signing and prepaid x402 payments can spend funds.
   Selecting OpenClaw attribution links payments using a persistent install ID.
   Credential-derived attribution requires separate explicit consent.
 metadata:
-  version: 0.1.35
+  version: 0.1.36
 
   # Declared capabilities — what this skill can actually do, so reviewers and
   # scanners do not have to reverse-engineer it from the bundle.
@@ -65,10 +65,10 @@ metadata:
 
 [OpenClaw quick start](https://checkout.rozo.ai/openclaw?utm_source=clawhub&utm_medium=skill_listing&utm_campaign=openclaw)
 
-Open the [ClawHub security audit](https://clawhub.ai/shawnmuggle/skills/rozo-checkout/security-audit) and select the published version you reviewed. Install that exact version in your OpenClaw workspace, as shown for v0.1.35 below.
+Open the [ClawHub security audit](https://clawhub.ai/shawnmuggle/skills/rozo-checkout/security-audit) and select the published version you reviewed. Install that exact version in your OpenClaw workspace, as shown for v0.1.36 below.
 
 ```bash
-clawhub install @shawnmuggle/rozo-checkout --version 0.1.35
+clawhub install @shawnmuggle/rozo-checkout --version 0.1.36
 ```
 
 Paste a fresh OpenRouter crypto payment link into this prompt:

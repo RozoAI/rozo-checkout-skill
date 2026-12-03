@@ -103,10 +103,12 @@ for (const script of ['send-evm.js', 'send-sol.js']) {
     const stateDir = tempStateDir();
     try {
       await seedOrder(stateDir, { confirmed: true });
-      const res = await run(script, ['--rozo-payment-id', ID], { stateDir });
-      assert.equal(res.json?.error?.code, 'SEND_NOT_OPTED_IN', res.stdout);
-      assert.equal(res.json?.success, false);
-      assert.notEqual(res.exitCode, 0, 'a refusal must exit non-zero');
+      for (const flags of [[], ['--send', 'false'], ['--send=false']]) {
+        const res = await run(script, ['--rozo-payment-id', ID, ...flags], { stateDir });
+        assert.equal(res.json?.error?.code, 'SEND_NOT_OPTED_IN', res.stdout);
+        assert.equal(res.json?.success, false);
+        assert.notEqual(res.exitCode, 0, 'a refusal must exit non-zero');
+      }
     } finally {
       fs.rmSync(stateDir, { recursive: true, force: true });
     }

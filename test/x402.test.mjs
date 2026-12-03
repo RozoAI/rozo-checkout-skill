@@ -504,6 +504,8 @@ test('bundled CLI requires a second, matching call before charging x402', withKe
   state.routes['GET /paid'] = paidEndpoint({ challenge: v2Challenge([v2Requirement()]) });
   state.routes['POST /v1/x402/sign'] = { status: 200, body: { paymentSignature: 'SIGNED' } };
   const { plan, dryRun } = JSON.parse((await run(process.execPath, args)).stdout);
+  const denied = await run(process.execPath, [...args, '--preauthorized', 'false', '--max-usd', '1']);
+  assert.equal(JSON.parse(denied.stdout).dryRun, true);
   assert.equal(dryRun, true);
   assert.equal(state.calls.some(c => c.key === 'POST /v1/x402/sign'), false);
   const options = ['--confirm-plan', plan.confirmPlan, '--idempotency-key', plan.idempotencyKey];

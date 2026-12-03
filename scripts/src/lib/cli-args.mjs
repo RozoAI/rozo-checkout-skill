@@ -6,6 +6,7 @@
  * money to the wrong network.
  */
 
+import { booleanFlag } from './boolean-flag.mjs';
 import { SUPPORTED_SOURCES, isSupportedSource, isNativeSource, chainName } from './amounts.mjs';
 import { isZecSource } from './zec.mjs';
 import { normalizeUtmSource } from './utm.mjs';
@@ -304,7 +305,9 @@ export function parseCliArgs(argv) {
         key = key.slice(0, eq);
       }
       if (BOOLEAN_FLAGS.has(key)) {
-        flags[key] = value === undefined ? true : value !== 'false';
+        const flag = booleanFlag(argv, i, CliError);
+        flags[key] = flag.enabled;
+        i = flag.index;
         continue;
       }
       if (VALUE_FLAGS.has(key)) {
@@ -340,6 +343,7 @@ export function parseCliArgs(argv) {
     );
   }
 
+  if (positional.length > 2) throw new CliError('BAD_VALUE', 'Unexpected additional command argument.');
   const target = positional[1];
   const json = Boolean(flags.json);
 
