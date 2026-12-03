@@ -371,7 +371,7 @@ async function cmdQuote(opts) {
   // 25s+. Without a line here the first output is the merchant block, and the
   // wait is indistinguishable from a hung process.
   if (!opts.json) out(dim('  Reading the payment link…'));
-  const { payload, exitCode } = await step(runQuote, ['--url', opts.target]);
+  const { payload, exitCode } = await step(runQuote, ['--url', opts.target, ...(opts.utmSource ? ['--utm-source', opts.utmSource] : [])]);
   if (opts.json) {
     printJson(payload);
     return exitCode;
@@ -579,7 +579,7 @@ async function cmdPay(opts) {
     invoiceUsd = Number(opts.bitrefill.amount);
   } else if (!opts.source || opts.payer) {
     if (!opts.json) out(dim('  Reading the payment link…'));
-    const q = await step(runQuote, ['--url', opts.target]);
+    const q = await step(runQuote, ['--url', opts.target, ...(opts.utmSource ? ['--utm-source', opts.utmSource] : [])]);
     if (!q.payload.success) {
       if (opts.json) printJson(q.payload);
       else printError(q.payload);

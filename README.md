@@ -163,6 +163,21 @@ environment (or a gitignored `.env`) still works for unattended automation.
 
 Distributing this CLI? `--utm-source <label>` (or `ROZO_CHECKOUT_UTM_SOURCE`) is an optional channel label for reporting; no identity, no privilege.
 
+OpenClaw users may **opt in** to anonymous quote-to-order attribution by passing
+`--utm-source openclaw` on both `quote` and `pay`, or setting
+`ROZO_CHECKOUT_UTM_SOURCE=openclaw` for that session. Only if you explicitly
+know that you first discovered ROZO through OpenClaw or ClawHub, use
+`openclaw-first-touch` instead. Neither is assigned automatically to a generic
+Skill install, and neither establishes a user's first discovery without their
+own claim. Quote telemetry sends only that source and an anonymous install
+UUID, never an account key/hash. The existing create-order account hash behavior
+is unchanged. The first opted-in quote may create the random UUID in the existing
+local preferences file; `ROZO_CHECKOUT_ANON_ID=off` disables future anonymous
+quote-to-order joins and does not erase past events. Reporting never changes payment authorization or
+pricing. Start with `quote` and confirm a fresh payment only if you choose to
+continue.
+
+
 Want ROZO to be able to reach you if a payment needs attention? Add the optional `--email you@example.com` to `pay`.
 
 ### Privacy: anonymous install id
