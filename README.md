@@ -26,8 +26,8 @@ current list lives at https://checkout.rozo.ai/services (the same public
 `services.json` the site and the ROZO Checkout MCP server read); from the CLI:
 
 ```bash
-npx @rozoai/checkout merchants                    # services this CLI pays, and those paid on the web checkout
-npx @rozoai/checkout merchants --find porkbun.com # one service
+node scripts/dist/cli.js merchants                    # services this CLI pays, and those paid on the web checkout
+node scripts/dist/cli.js merchants --find porkbun.com # one service
 ```
 
 A service missing from the list may still work if it gives you a crypto
@@ -45,7 +45,7 @@ Before you pay, know two things:
   policy, not ours; check the credit amount before you send.
 
 ```bash
-npx @rozoai/checkout pay <coinbase-link>
+node scripts/dist/cli.js pay <coinbase-link>
 ```
 
 It asks which coin you want to pay with — paste your wallet address at the
@@ -60,13 +60,13 @@ invoice amount can be up to 1050 USDC, which covers cards up to the ~1,000 USD
 tier; the deposit you send adds the bridge fee on top:
 
 ```bash
-npx @rozoai/checkout pay --bitrefill-invoice <id> --to <0x…> --amount 7.90 --expires-at <ISO> --with usdc-stellar
+node scripts/dist/cli.js pay --bitrefill-invoice <id> --to <0x…> --amount 7.90 --expires-at <ISO> --with usdc-stellar
 ```
 
 Know your coin already? Skip the question:
 
 ```bash
-npx @rozoai/checkout pay <coinbase-link> --with usdt-solana
+node scripts/dist/cli.js pay <coinbase-link> --with usdt-solana
 ```
 
 ## Coins you can pay with
@@ -105,7 +105,20 @@ for the network fee. If you pay from an exchange, the amount that arrives must
 be the full amount: check that the withdrawal fee is not taken out of it.
 `--send` pays native coins too, as a plain transfer of the exact amount.
 
-On-chain BTC and Tron are not supported.
+
+
+The bundled CLI accepts USDC/USDT on Solana, Ethereum, BNB Chain, Polygon and Arbitrum, USDC on Base and Stellar, BTC Lightning, and native ETH, BNB, SOL or POL when quoted. Shielded ZEC beta also requires an eligible quote and an external Zcash wallet.
+
+Other Checkout routes:
+- BTC on-chain (Beta): https://checkout.rozo.ai/btc-onchain
+- TRON USDT or TRX (Beta): https://checkout.rozo.ai/tron. MCP can create orders when the quote offers TRON.
+- TON USDT: https://checkout.rozo.ai/ton. MCP can create orders when the quote offers TON. Gram (TON/Toncoin) is web-only when offered.
+- Arc USDC: https://checkout.rozo.ai/arc
+- Celo USDC or USDT (Beta): https://checkout.rozo.ai/celo
+- Transparent ZEC: https://checkout.rozo.ai/zec
+- HyperEVM USDC, Stellar USDT0 (Beta), and Base/Stellar EURC are available on specific API routes.
+
+See https://docs.rozo.ai/start/accepted-currencies and https://docs.rozo.ai/products/checkout for product and network availability.
 
 ZEC from a shielded balance (Beta): `pay <link> --with zec --shielded` prints the
 Unified Address, the exact amount and a ZIP-321 payment URI to scan with a shielded
@@ -149,8 +162,8 @@ Install it as a skill, or just run the CLI:
 clawhub install rozo-checkout
 
 # Any agent that can run a shell: review the quote, then pay unattended
-npx @rozoai/checkout quote <coinbase-link>
-npx @rozoai/checkout pay <coinbase-link> --with usdt-solana --yes
+node scripts/dist/cli.js quote <coinbase-link>
+node scripts/dist/cli.js pay <coinbase-link> --with usdt-solana --yes
 ```
 
 The payload is the same everywhere: the one-liner above, or point the agent at
@@ -163,23 +176,25 @@ environment (or a gitignored `.env`) still works for unattended automation.
 
 Distributing this CLI? `--utm-source <label>` (or `ROZO_CHECKOUT_UTM_SOURCE`) is an optional channel label for reporting; no identity, no privilege.
 
+OpenClaw users may **opt in** to anonymous quote-to-order attribution by passing
+`--utm-source openclaw` on both `quote` and `pay`, or setting
+`ROZO_CHECKOUT_UTM_SOURCE=openclaw` for that session. Only if you explicitly
+know that you first discovered ROZO through OpenClaw or ClawHub, use
+`openclaw-first-touch` instead. Neither is assigned automatically to a generic
+Skill install, and neither establishes a user's first discovery without their
+own claim. Quote telemetry sends only that source and an anonymous install
+UUID, never an account key/hash. The first opted-in quote may create the random UUID in the existing
+local preferences file; `ROZO_CHECKOUT_ANON_ID=off` disables future anonymous
+quote-to-order joins and does not erase past events. Reporting never changes payment authorization or
+pricing. Start with `quote` and confirm a fresh payment only if you choose to
+continue.
+
+
 Want ROZO to be able to reach you if a payment needs attention? Add the optional `--email you@example.com` to `pay`.
 
 ### Privacy: anonymous install id
 
-Every order this CLI creates carries two optional reporting fields in
-`attribution`, so repeat orders from one install can be counted as one payer:
-
-- `install_id`: a random UUID v4 made on first run and stored in
-  `~/.rozo-checkout/prefs.json` (mode 0600). It is not derived from your
-  machine, wallet or anything else about you.
-- `account_hash`: sent only if `OPENROUTER_API_KEY` is set in your
-  environment. It is the lowercase hex sha256 of `"rozo-acct-v1:" + key`. The
-  key itself is never sent, logged or written to disk. An OpenRouter account id
-  is never used for this, because a hash of a short id could be guessed back.
-
-Delete `~/.rozo-checkout/prefs.json` to get a new id (it also forgets your last
-wallet and coin). Set `ROZO_CHECKOUT_ANON_ID=off` to send neither field.
+Default orders send the CLI label and any caller-specified channel to the Rozo router. To include a persistent random UUID, set `ROZO_CHECKOUT_ANON_ID=on` or choose the documented OpenClaw reporting channel. The UUID is saved in `~/.rozo-checkout/prefs.json`. Separately, `ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION=on` permits order creation to read an exported `OPENROUTER_API_KEY` and send its prefixed SHA-256 hash to the router. That hash links orders using the same key. Quotes never read the key. Set `ROZO_CHECKOUT_ANON_ID=off` to disable both identity fields, including on OpenClaw requests.
 
 Need help? Email hi@rozo.ai, or reach us on [X](https://x.com/ROZOai) or [Discord](https://discord.gg/EfWejgTbuU).
 
@@ -269,7 +284,7 @@ Or skip the install and just ask it to run:
 
 ```
 Pay this OpenRouter link with USDT on Solana:
-npx @rozoai/checkout pay <coinbase-link> --with usdt-solana
+node scripts/dist/cli.js pay <coinbase-link> --with usdt-solana
 ```
 
 Wallet: any wallet, no key. Add `--send` only if you want Claude to sign from a
@@ -284,7 +299,7 @@ knows how to pay without being told each time:
 
 ```
 To pay an OpenRouter / Coinbase payment link, run:
-npx @rozoai/checkout pay <coinbase-link> --with usdt-solana
+node scripts/dist/cli.js pay <coinbase-link> --with usdt-solana
 ```
 
 Wallet: any wallet, no key. `--send` signs locally using your Solana CLI
@@ -299,7 +314,7 @@ OpenCode also reads `AGENTS.md` from the project root, so the Codex snippet
 above works unchanged. The shortest path is still the command itself:
 
 ```bash
-npx @rozoai/checkout pay <coinbase-link> --with usdt-solana
+node scripts/dist/cli.js pay <coinbase-link> --with usdt-solana
 ```
 
 Wallet: any wallet, no key. `--send` signs locally using your Solana CLI
@@ -314,7 +329,7 @@ Cline reads standing instructions from `.clinerules` in the project root:
 
 ```
 To pay an OpenRouter / Coinbase payment link, run:
-npx @rozoai/checkout pay <coinbase-link> --with usdt-solana
+node scripts/dist/cli.js pay <coinbase-link> --with usdt-solana
 ```
 
 Wallet: any wallet, no key. `--send` signs locally using your Solana CLI
@@ -329,7 +344,7 @@ Add a project rule at `.cursor/rules/rozo-checkout.mdc`:
 
 ```
 To pay an OpenRouter / Coinbase payment link, run:
-npx @rozoai/checkout pay <coinbase-link> --with usdt-solana
+node scripts/dist/cli.js pay <coinbase-link> --with usdt-solana
 ```
 
 Wallet: any wallet, no key. `--send` signs locally using your Solana CLI
@@ -345,7 +360,7 @@ with `hermes` and ask:
 
 ```
 Fetch https://checkout.rozo.ai/llms.txt, then pay this OpenRouter link:
-npx @rozoai/checkout pay <coinbase-link> --with usdt-solana
+node scripts/dist/cli.js pay <coinbase-link> --with usdt-solana
 ```
 
 Wallet: any wallet, no key. `--send` signs locally using your Solana CLI
@@ -360,7 +375,7 @@ OpenClaw's headless entry point runs a one-off task, which suits a payment you
 trigger from a script or a chat channel:
 
 ```bash
-openclaw agent exec "Pay this OpenRouter link with USDT on Solana by running: npx @rozoai/checkout pay <coinbase-link> --with usdt-solana"
+openclaw agent exec "Pay this OpenRouter link with USDT on Solana by running: node scripts/dist/cli.js pay <coinbase-link> --with usdt-solana"
 ```
 
 Wallet: any wallet, no key. `--send` signs locally using your Solana CLI
@@ -376,7 +391,7 @@ the command directly. Start it with `pi` and ask:
 
 ```
 Pay this OpenRouter link with USDT on Solana by running:
-npx @rozoai/checkout pay <coinbase-link> --with usdt-solana
+node scripts/dist/cli.js pay <coinbase-link> --with usdt-solana
 ```
 
 Wallet: any wallet, no key. `--send` signs locally using your Solana CLI
@@ -445,8 +460,7 @@ The batch script below is the CLI half of it.
 ## Paying many invoices (batch / resellers)
 
 Each OpenRouter top-up is its own Coinbase link, so paying many is a loop: one
-`pay` per link, one logged result per link. Install once
-(`npm i -g @rozoai/checkout`) so each run skips the npx download, run the links
+`pay` per link, one logged result per link. Run the bundled CLI from the verified skill directory. Process links
 one at a time, and pay each deposit right after it is created.
 
 ```bash
@@ -694,7 +708,7 @@ The full list of what this refuses to do, and why, is in
   $1,100 (sized for a $1,000 credit purchase plus its 5% fee), the cumulative
   session cap and the `--yes-large` override are removed. Docs make it explicit
   that paying from your own wallet needs no key or configuration.
-- **0.1.0** — first release: `npx @rozoai/checkout`.
+- **0.1.0** — first release: `node scripts/dist/cli.js`.
 
 ## License
 

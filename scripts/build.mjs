@@ -10,6 +10,7 @@
 
 import { build } from 'esbuild';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,6 +37,7 @@ await build({
   platform: 'node',
   target: 'node18',
   format: 'esm',
+  define: { __ROZO_RELEASE_VERSION__: JSON.stringify(JSON.parse(fs.readFileSync(path.join(here, '../package.json'), 'utf8')).version) },
   sourcemap: false,
   legalComments: 'none',
   // CommonJS dependencies pulled in transitively expect the CJS module scope.
@@ -65,3 +67,11 @@ fs.copyFileSync(
 fs.chmodSync(path.join(distDir, 'cli.js'), 0o755);
 
 console.log(`built ${SCRIPTS.length + 1} bundles + blacklist.json into scripts/dist`);
+
+// Paths are relative to the installed skill root for shasum -c.
+const shippedFiles = ['cli.js', ...SCRIPTS.map((name) => name + '.js'), 'blacklist.json'].sort();
+const checksums = shippedFiles.map((name) => {
+  const digest = createHash('sha256').update(fs.readFileSync(path.join(distDir, name))).digest('hex');
+  return `${digest}  scripts/dist/${name}`;
+});
+fs.writeFileSync(path.join(distDir, 'SHA256SUMS'), checksums.join('\n') + '\n');

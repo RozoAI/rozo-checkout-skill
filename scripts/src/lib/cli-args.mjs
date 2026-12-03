@@ -561,15 +561,20 @@ Arbitrum, Base or Stellar, a native coin: ETH (Ethereum, Base, Arbitrum), BNB, S
 or ZEC from a shielded balance.
 
 USAGE
-  npx @rozoai/checkout pay <coinbase-link>              (pick a coin from a list)
-  npx @rozoai/checkout pay <coinbase-link> --with <coin>
-  npx @rozoai/checkout pay --bitrefill-invoice <id> --to <0x…> --amount <USDC> --expires-at <ISO> --with <coin>
-  npx @rozoai/checkout quote <coinbase-link>
-  npx @rozoai/checkout status <rozoPaymentId | coinbase-link>
-  npx @rozoai/checkout receipt <rozoPaymentId | coinbase-link>
-  npx @rozoai/checkout resume <rozoPaymentId>
-  npx @rozoai/checkout merchants [--find <name|domain>]   (services you can pay; read-only)
-  npx @rozoai/checkout x402 <topup|pay|balance>      (pay any x402 API; see x402 --help)
+  node scripts/dist/cli.js pay <coinbase-link>              (pick a coin from a list)
+  node scripts/dist/cli.js pay <coinbase-link> --with <coin>
+  node scripts/dist/cli.js pay --bitrefill-invoice <id> --to <0x…> --amount <USDC> --expires-at <ISO> --with <coin>
+  node scripts/dist/cli.js quote <coinbase-link>
+  node scripts/dist/cli.js status <rozoPaymentId | coinbase-link>
+  node scripts/dist/cli.js receipt <rozoPaymentId | coinbase-link>
+  node scripts/dist/cli.js resume <rozoPaymentId>
+  node scripts/dist/cli.js merchants [--find <name|domain>]   (services you can pay; read-only)
+  node scripts/dist/cli.js x402 <topup|pay|balance>      (pay any x402 API; see x402 --help)
+
+Other routes: on-chain BTC, USDT/TRX on TRON, USDT/Gram on TON, USDC on Arc,
+USDT/USDC on Celo, and transparent ZEC have dedicated Checkout web pages.
+HyperEVM USDC, Stellar USDT0 and EURC on Base/Stellar are API-specific.
+See https://docs.rozo.ai/start/accepted-currencies for links and availability.
 
 COINS (--with)
   usdt-solana   usdc-solana   usdt-bnb      usdc-bnb
@@ -633,13 +638,13 @@ OPTIONS
   --version, -v   print the version
 
 EXAMPLES
-  npx @rozoai/checkout pay https://payments.coinbase.com/payment-links/pl_01...
-  npx @rozoai/checkout pay https://payments.coinbase.com/payment-links/pl_01... --with usdt-solana
-  npx @rozoai/checkout pay pl_01... --with btc-lightning
-  npx @rozoai/checkout pay pl_01... --with usdt-solana --email you@example.com
-  npx @rozoai/checkout pay --bitrefill-invoice 8f3k2 --to 0xAbC…123 --amount 7.90 --expires-at 2026-10-01T12:00:00Z --with usdc-stellar
-  npx @rozoai/checkout status 11111111-2222-4333-8444-555555555555
-  npx @rozoai/checkout receipt 11111111-2222-4333-8444-555555555555 --json
+  node scripts/dist/cli.js pay https://payments.coinbase.com/payment-links/pl_01...
+  node scripts/dist/cli.js pay https://payments.coinbase.com/payment-links/pl_01... --with usdt-solana
+  node scripts/dist/cli.js pay pl_01... --with btc-lightning
+  node scripts/dist/cli.js pay pl_01... --with usdt-solana --email you@example.com
+  node scripts/dist/cli.js pay --bitrefill-invoice 8f3k2 --to 0xAbC…123 --amount 7.90 --expires-at 2026-10-01T12:00:00Z --with usdc-stellar
+  node scripts/dist/cli.js status 11111111-2222-4333-8444-555555555555
+  node scripts/dist/cli.js receipt 11111111-2222-4333-8444-555555555555 --json
 
 RECEIPT
   receipt reads the order once (nothing is created or sent) and reports three

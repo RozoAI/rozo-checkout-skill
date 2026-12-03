@@ -206,6 +206,7 @@ function maskMemo(memo) {
 // scripts/src/lib/version.mjs
 import { createRequire } from "node:module";
 var PKG_VERSION = (() => {
+  if (true) return "0.1.31";
   const requireFrom = createRequire(import.meta.url);
   for (const candidate of ["../../package.json", "../../../package.json"]) {
     try {
@@ -651,15 +652,17 @@ function rawApiKey(env) {
   const v = typeof env.OPENROUTER_API_KEY === "string" ? env.OPENROUTER_API_KEY.trim() : "";
   return v && v.length <= 1024 ? v : null;
 }
-function attributionIdentity(env = process.env) {
+function attributionIdentity(env = process.env, source) {
   if (attributionDisabled(env)) return {};
   const out = {};
   try {
-    const id = getOrCreateInstallId();
-    if (isValidInstallId(id)) out.install_id = id;
+    if (env.ROZO_CHECKOUT_ANON_ID === "on" || source === "openclaw" || source === "openclaw-first-touch") {
+      const id = getOrCreateInstallId();
+      if (isValidInstallId(id)) out.install_id = id;
+    }
   } catch {
   }
-  const raw = rawApiKey(env);
+  const raw = env.ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION === "on" ? rawApiKey(env) : null;
   if (raw) out.account_hash = hashAccount(raw);
   return out;
 }
@@ -671,7 +674,7 @@ var ATTRIBUTION_CLIENT = `rozo-checkout-skill/${PKG_VERSION}`;
 function buildAttribution({ utmSource, identity } = {}) {
   const raw = utmSource !== void 0 ? utmSource : process.env.ROZO_CHECKOUT_UTM_SOURCE;
   const utm_source = normalizeUtmSource(raw);
-  const ids = identity ?? attributionIdentity();
+  const ids = identity ?? attributionIdentity(process.env, utm_source);
   return {
     client: ATTRIBUTION_CLIENT,
     ...utm_source ? { utm_source } : {},
@@ -680,8 +683,20 @@ function buildAttribution({ utmSource, identity } = {}) {
   };
 }
 var INTENTS_BASE = process.env.ROZO_CHECKOUT_INTENTS_BASE || "https://intentapiv4.rozo.ai/functions/v1/payment-api";
-async function quoteInvoice({ url, linkId, beta }) {
-  const body = url ? { url } : { payment_id: linkId };
+function buildOpenClawQuoteAttribution({ utmSource, env = process.env, installId = getOrCreateInstallId } = {}) {
+  const source = normalizeUtmSource(utmSource !== void 0 ? utmSource : env.ROZO_CHECKOUT_UTM_SOURCE);
+  if (source !== "openclaw" && source !== "openclaw-first-touch") return void 0;
+  if (attributionDisabled(env)) return void 0;
+  try {
+    const id = installId();
+    return isValidInstallId(id) ? { utm_source: source, install_id: id } : void 0;
+  } catch {
+    return void 0;
+  }
+}
+async function quoteInvoice({ url, linkId, beta, utmSource }) {
+  const attribution = buildOpenClawQuoteAttribution({ utmSource });
+  const body = { ...url ? { url } : { payment_id: linkId }, ...attribution ? { attribution } : {} };
   return postJson(withBeta(`${MPP_BASE}/quote-invoice`, beta), body);
 }
 function withBeta(url, beta) {
@@ -1904,7 +1919,8 @@ async function main(argv) {
     );
   }
   const { linkId: parsedLinkId } = extractLinkId(String(url));
-  const quote = await quoteInvoice({ url: String(url), beta });
+  const utmSource = typeof args["utm-source"] === "string" ? args["utm-source"] : void 0;
+  const quote = await quoteInvoice({ url: String(url), beta, utmSource });
   const snapshot = snapshotFromQuote(quote);
   const quoteReceipt = quote?.quoteReceipt ?? null;
   const quotedPricing = checkQuotePricing(snapshot);
@@ -1967,7 +1983,7 @@ async function main(argv) {
     source: requested,
     quoteReceipt,
     beta,
-    utmSource: typeof args["utm-source"] === "string" ? args["utm-source"] : void 0,
+    utmSource,
     email
   });
   if (!created?.rozoPaymentId) {

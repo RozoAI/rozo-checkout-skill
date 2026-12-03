@@ -15,7 +15,7 @@
 import { getJson, postJson } from './http.mjs';
 import { SkillError } from './output.mjs';
 import { normalizeUtmSource } from './utm.mjs';
-import { attributionIdentity } from './identity.mjs';
+import { attributionIdentity, attributionDisabled, getOrCreateInstallId, isValidInstallId } from './identity.mjs';
 import { PKG_VERSION } from './version.mjs';
 
 export const MPP_BASE =
@@ -46,14 +46,14 @@ export const ATTRIBUTION_CLIENT = `rozo-checkout-skill/${PKG_VERSION}`;
  * (the --utm-source flag) wins over ROZO_CHECKOUT_UTM_SOURCE; an invalid or
  * empty value omits the key rather than falling back or failing.
  *
- * It also carries the anonymous `install_id` and, when an OpenRouter
- * identifier is present locally, its salted `account_hash` (identity.mjs).
+ * It also carries the anonymous `install_id` and, with separate explicit consent and a locally available
+ * OpenRouter key, its salted `account_hash` (identity.mjs).
  * ROZO_CHECKOUT_ANON_ID=off omits both.
  */
 export function buildAttribution({ utmSource, identity } = {}) {
   const raw = utmSource !== undefined ? utmSource : process.env.ROZO_CHECKOUT_UTM_SOURCE;
   const utm_source = normalizeUtmSource(raw);
-  const ids = identity ?? attributionIdentity();
+  const ids = identity ?? attributionIdentity(process.env, utm_source);
   return {
     client: ATTRIBUTION_CLIENT,
     ...(utm_source ? { utm_source } : {}),
@@ -70,8 +70,23 @@ export const INTENTS_BASE =
  * Step 1-2. Returns the upstream quote spread + `quoteReceipt`.
  * NOTE: quoteReceipt TTL is 60 seconds — create-invoice must follow promptly.
  */
-export async function quoteInvoice({ url, linkId, beta }) {
-  const body = url ? { url } : { payment_id: linkId };
+// Explicit OpenClaw reporting only. Ordinary Skill/CLI quotes stay byte-for-byte
+// unchanged. Do not read/hash any account key for quote telemetry.
+export function buildOpenClawQuoteAttribution({ utmSource, env = process.env, installId = getOrCreateInstallId } = {}) {
+  const source = normalizeUtmSource(utmSource !== undefined ? utmSource : env.ROZO_CHECKOUT_UTM_SOURCE);
+  if (source !== 'openclaw' && source !== 'openclaw-first-touch') return undefined;
+  if (attributionDisabled(env)) return undefined;
+  try {
+    const id = installId();
+    return isValidInstallId(id) ? { utm_source: source, install_id: id } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function quoteInvoice({ url, linkId, beta, utmSource }) {
+  const attribution = buildOpenClawQuoteAttribution({ utmSource });
+  const body = { ...(url ? { url } : { payment_id: linkId }), ...(attribution ? { attribution } : {}) };
   return postJson(withBeta(`${MPP_BASE}/quote-invoice`, beta), body);
 }
 

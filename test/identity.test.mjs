@@ -25,7 +25,7 @@ import { createInvoice, createBitrefillInvoice, buildAttribution, ATTRIBUTION_CL
 const here = path.dirname(fileURLToPath(import.meta.url));
 // Shaped like a real key, never a real one.
 const FAKE_KEY = `sk-or-v1-${'f'.repeat(64)}`;
-const ENV_KEYS = ['ROZO_CHECKOUT_STATE_DIR', 'ROZO_CHECKOUT_ANON_ID', 'OPENROUTER_API_KEY', 'ROZO_CHECKOUT_OPENROUTER_ACCOUNT_ID', 'ROZO_CHECKOUT_UTM_SOURCE'];
+const ENV_KEYS = ['ROZO_CHECKOUT_STATE_DIR', 'ROZO_CHECKOUT_ANON_ID', 'ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION', 'OPENROUTER_API_KEY', 'ROZO_CHECKOUT_OPENROUTER_ACCOUNT_ID', 'ROZO_CHECKOUT_UTM_SOURCE'];
 
 async function withTempHome(fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rozo-identity-'));
@@ -147,6 +147,11 @@ test('account_hash comes only from the API key, never from an account id', async
     process.env.ROZO_CHECKOUT_OPENROUTER_ACCOUNT_ID = 'acct_123';
     assert.equal(attributionIdentity().account_hash, undefined);
     process.env.OPENROUTER_API_KEY = FAKE_KEY;
+    assert.deepEqual(attributionIdentity(), {});
+    assert.equal(fs.existsSync(prefsPath()), false);
+    process.env.ROZO_CHECKOUT_ANON_ID = 'on';
+    assert.equal(attributionIdentity().account_hash, undefined);
+    process.env.ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION = 'on';
     assert.equal(attributionIdentity().account_hash, hashAccount(FAKE_KEY));
   });
 });
@@ -164,6 +169,8 @@ test('ROZO_CHECKOUT_ANON_ID=off sends neither field and writes nothing', async (
 test('create-invoice carries install_id + account_hash and never the raw key', async () => {
   await withTempHome(async () => {
     process.env.OPENROUTER_API_KEY = FAKE_KEY;
+    process.env.ROZO_CHECKOUT_ANON_ID = 'on';
+    process.env.ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION = 'on';
     const bodies = [];
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async (_url, init) => {
