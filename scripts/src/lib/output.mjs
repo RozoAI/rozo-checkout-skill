@@ -9,6 +9,7 @@
  * PLAN §3 abort conditions instead of pattern-matching prose.
  */
 
+import { booleanFlag } from './boolean-flag.mjs';
 import { SUPPORT } from './support.mjs';
 
 // ROZO's own public support links. They carry no credential, and an agent
@@ -233,7 +234,17 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('--')) {
-      const key = a.slice(2);
+      const key = a.slice(2).split('=', 1)[0];
+      if (['send', 'confirm', 'dry-run'].includes(key)) {
+        const flag = booleanFlag(argv, i, SkillError);
+        out[key] = flag.enabled;
+        i = flag.index;
+        continue;
+      }
+      if (a.includes('=')) {
+        out[key] = a.slice(a.indexOf('=') + 1);
+        continue;
+      }
       const next = argv[i + 1];
       if (next === undefined || next.startsWith('--')) {
         out[key] = true;
@@ -244,6 +255,10 @@ export function parseArgs(argv) {
     } else {
       out._.push(a);
     }
+  }
+  const hasNamedTarget = ['rozo-payment-id', 'link-id', 'url', 'invoice-id'].some(key => key in out);
+  if (out._.length > (hasNamedTarget ? 0 : 1)) {
+    throw new SkillError('BAD_VALUE', 'Unexpected additional command argument.');
   }
   return out;
 }

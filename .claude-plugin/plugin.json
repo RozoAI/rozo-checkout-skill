@@ -1,7 +1,7 @@
 {
   "name": "rozo-checkout",
   "description": "Pay OpenRouter, Venice, Porkbun and other services in the ROZO directory with the crypto you already hold: USDT/USDC on Solana, BNB Chain, Ethereum, Polygon or Arbitrum, USDC on Base or Stellar, BTC over Lightning, or native ETH (Ethereum, Base, Arbitrum), BNB, SOL or POL. No extra account needed. Known services: rozo-checkout merchants, or https://checkout.rozo.ai/services.",
-  "version": "0.1.35",
+  "version": "0.1.36",
   "author": { "name": "Rozo AI", "url": "https://rozo.ai" },
   "homepage": "https://github.com/RozoAI/rozo-checkout-skill#readme",
   "repository": "https://github.com/RozoAI/rozo-checkout-skill",
