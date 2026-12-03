@@ -24253,7 +24253,7 @@ var require_lib3 = __commonJS({
       return void 0;
     }
     var MAP = /* @__PURE__ */ Symbol("map");
-    var Headers = class _Headers {
+    var Headers2 = class _Headers {
       /**
        * Headers class
        *
@@ -24431,14 +24431,14 @@ var require_lib3 = __commonJS({
         return createHeadersIterator(this, "key+value");
       }
     };
-    Headers.prototype.entries = Headers.prototype[Symbol.iterator];
-    Object.defineProperty(Headers.prototype, Symbol.toStringTag, {
+    Headers2.prototype.entries = Headers2.prototype[Symbol.iterator];
+    Object.defineProperty(Headers2.prototype, Symbol.toStringTag, {
       value: "Headers",
       writable: false,
       enumerable: false,
       configurable: true
     });
-    Object.defineProperties(Headers.prototype, {
+    Object.defineProperties(Headers2.prototype, {
       get: { enumerable: true },
       forEach: { enumerable: true },
       set: { enumerable: true },
@@ -24507,7 +24507,7 @@ var require_lib3 = __commonJS({
       return obj;
     }
     function createHeadersLenient(obj) {
-      const headers = new Headers();
+      const headers = new Headers2();
       for (const name of Object.keys(obj)) {
         if (invalidTokenRegex.test(name)) {
           continue;
@@ -24537,7 +24537,7 @@ var require_lib3 = __commonJS({
         let opts = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : {};
         Body.call(this, body, opts);
         const status = opts.status || 200;
-        const headers = new Headers(opts.headers);
+        const headers = new Headers2(opts.headers);
         if (body != null && !headers.has("Content-Type")) {
           const contentType = extractContentType(body);
           if (contentType) {
@@ -24647,7 +24647,7 @@ var require_lib3 = __commonJS({
           timeout: init.timeout || input.timeout || 0,
           size: init.size || input.size || 0
         });
-        const headers = new Headers(init.headers || input.headers || {});
+        const headers = new Headers2(init.headers || input.headers || {});
         if (inputBody != null && !headers.has("Content-Type")) {
           const contentType = extractContentType(inputBody);
           if (contentType) {
@@ -24712,7 +24712,7 @@ var require_lib3 = __commonJS({
     });
     function getNodeRequestOptions(request2) {
       const parsedURL = request2[INTERNALS$2].parsedURL;
-      const headers = new Headers(request2[INTERNALS$2].headers);
+      const headers = new Headers2(request2[INTERNALS$2].headers);
       if (!headers.has("Accept")) {
         headers.set("Accept", "*/*");
       }
@@ -24887,7 +24887,7 @@ var require_lib3 = __commonJS({
                   return;
                 }
                 const requestOpts = {
-                  headers: new Headers(request2.headers),
+                  headers: new Headers2(request2.headers),
                   follow: request2.follow,
                   counter: request2.counter + 1,
                   agent: request2.agent,
@@ -25012,7 +25012,7 @@ var require_lib3 = __commonJS({
     module.exports = exports = fetch2;
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.default = exports;
-    exports.Headers = Headers;
+    exports.Headers = Headers2;
     exports.Request = Request2;
     exports.Response = Response;
     exports.FetchError = FetchError;
