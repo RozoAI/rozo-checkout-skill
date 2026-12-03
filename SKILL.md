@@ -351,13 +351,15 @@ holds unrelated credentials. If theirs lives elsewhere, pass `--env-file
 | `ROZO_CHECKOUT_ANON_ID` | create scripts | optional; `off` stops sending the anonymous `install_id` and `account_hash` (see below) |
 | `OPENROUTER_API_KEY` | create scripts | **read, never sent.** If already exported, only `sha256("rozo-acct-v1:" + key)` goes out as `attribution.account_hash`. Never ask a user to set it for this. |
 
-**Anonymous attribution.** Every order carries `attribution.install_id`, a
+**Optional pseudonymous attribution.** Unless disabled, an order carries `attribution.install_id`, a
 random UUID v4 created on first run and stored in `~/.rozo-checkout/prefs.json`
 (0600), so repeat orders from one install count as one payer. When
 `OPENROUTER_API_KEY` is in the environment, `attribution.account_hash` (lowercase
 hex sha256 of `"rozo-acct-v1:"` + the key) is added; the raw key is never sent,
 logged or stored, and an OpenRouter account id is never hashed (too guessable).
-Neither field identifies the user or grants anything. To reset the id, delete
+These fields grant no authority. They can link orders across time; the account hash
+is stable for the same key and can be matched by someone who already knows that key.
+To reset the install id, delete
 `~/.rozo-checkout/prefs.json`; to opt out, set `ROZO_CHECKOUT_ANON_ID=off`.
 
 Keys are read from the environment **only**. Never pass a key as a command-line
