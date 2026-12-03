@@ -55367,7 +55367,7 @@ function displayPath(p) {
 // scripts/src/lib/version.mjs
 import { createRequire } from "node:module";
 var PKG_VERSION = (() => {
-  if (true) return "0.1.34";
+  if (true) return "0.1.35";
   const requireFrom = createRequire(import.meta.url);
   for (const candidate of ["../../package.json", "../../../package.json"]) {
     try {
@@ -60156,7 +60156,7 @@ async function runPay({ url, method = "GET", headers = {}, body, maxUsd = DEFAUL
     challenge2.x402Version,
     option.network,
     option.asset.toLowerCase(),
-    option.payTo.toLowerCase(),
+    networkFamily(option.network) === "evm" ? option.payTo.toLowerCase() : option.payTo,
     option.amountAtomic.toString()
   ];
   plan.confirmPlan = "plan_" + crypto8.createHash("sha256").update(JSON.stringify(terms)).digest("base64url");

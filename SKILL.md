@@ -3,14 +3,14 @@ name: rozo-checkout
 description: >
   Quote my OpenRouter link in USDT on BNB Chain or Solana and wait for my confirmation.
   OpenClaw quick start: https://checkout.rozo.ai/openclaw?utm_source=clawhub&utm_medium=skill_listing&utm_campaign=openclaw
-  Install with clawhub install @shawnmuggle/rozo-checkout --version 0.1.34.
+  Install with clawhub install @shawnmuggle/rozo-checkout --version 0.1.35.
   Pay Coinbase links and sessions or Bitrefill invoices with supported stablecoins,
   native coins, BTC Lightning or quote-gated shielded ZEC (Beta, external wallet).
   Optional wallet signing and prepaid x402 payments can spend funds.
   Selecting OpenClaw attribution links payments using a persistent install ID.
   Credential-derived attribution requires separate explicit consent.
 metadata:
-  version: 0.1.34
+  version: 0.1.35
 
   # Declared capabilities — what this skill can actually do, so reviewers and
   # scanners do not have to reverse-engineer it from the bundle.
@@ -65,10 +65,10 @@ metadata:
 
 [OpenClaw quick start](https://checkout.rozo.ai/openclaw?utm_source=clawhub&utm_medium=skill_listing&utm_campaign=openclaw)
 
-Open the [ClawHub security audit](https://clawhub.ai/shawnmuggle/skills/rozo-checkout/security-audit) and select the published version you reviewed. Install that exact version in your OpenClaw workspace, as shown for v0.1.34 below.
+Open the [ClawHub security audit](https://clawhub.ai/shawnmuggle/skills/rozo-checkout/security-audit) and select the published version you reviewed. Install that exact version in your OpenClaw workspace, as shown for v0.1.35 below.
 
 ```bash
-clawhub install @shawnmuggle/rozo-checkout --version 0.1.34
+clawhub install @shawnmuggle/rozo-checkout --version 0.1.35
 ```
 
 Paste a fresh OpenRouter crypto payment link into this prompt:
@@ -357,7 +357,7 @@ holds unrelated credentials. If theirs lives elsewhere, pass `--env-file
 | `ROZO_CHECKOUT_RPC_<chainId>` | send scripts | optional RPC override, e.g. `ROZO_CHECKOUT_RPC_8453` |
 | `ROZO_CHECKOUT_STATE_DIR` | all | optional; defaults to `$HOME/.rozo-checkout/state` |
 
-Default orders send the CLI label and any caller-specified channel to the Rozo router. To include a persistent random UUID, set `ROZO_CHECKOUT_ANON_ID=on` or choose the documented OpenClaw reporting channel. The UUID is saved in `~/.rozo-checkout/prefs.json`. Separately, `ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION=on` permits order creation to read an exported `OPENROUTER_API_KEY` and send its prefixed SHA-256 hash to the router. That hash links orders using the same key and can be matched by someone who already knows the key. Quotes never read the key. Set `ROZO_CHECKOUT_ANON_ID=off` to disable both identity fields, including on OpenClaw requests.
+Default orders send the CLI label and any caller-specified channel to the Rozo router. To include a persistent random UUID, set `ROZO_CHECKOUT_ANON_ID=on` or choose the documented OpenClaw reporting channel. With the OpenClaw channel, both quotes and orders send the channel label and the same UUID to the Rozo router. This lets Rozo count distinct installations and associate quotes with orders. The UUID is saved in `~/.rozo-checkout/prefs.json`. Separately, `ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION=on` permits order creation to read an exported `OPENROUTER_API_KEY` and send its prefixed SHA-256 hash to the router. That hash links orders using the same key and can be matched by someone who already knows the key. Quotes never read the key. Set `ROZO_CHECKOUT_ANON_ID=off` to disable both identity fields, including on OpenClaw requests.
 
 Keys are read from the environment **only**. Never pass a key as a command-line
 argument, never print one, never write one into a file, a prompt or a commit
@@ -368,6 +368,8 @@ to run if a `.env` in the working directory is tracked by git.
 ## Spending authorization
 
 A request to quote, inspect, check status or wait for confirmation authorizes only the requested preview. Stop after reporting it, at every amount, even with a saved wallet or previous automation approval. The OpenClaw starter prompt ends after the quote. Do not create an order, top up, release payment instructions, sign or submit in that flow. Coinbase uses `quote`; for Bitrefill explain the supplied invoice terms and that the full deposit quote requires creating an order. Ask before creating one. For x402 use the preview below only if the user authorized the underlying unpaid HTTP request, including its method and body.
+
+For a list of invoices, apply the requested action to each invoice. Quote each Coinbase link separately. A quote-only batch ends after those previews, regardless of its total or the individual amounts.
 
 For a request to pay, show the merchant, invoice, chain and token, exact amount including fees, destination or payee, memo requirement and expiry as applicable. Obtain the user's explicit approval for those terms before the funding or signing step. If the terms change, preview again. A wallet, prepaid balance, CLI flag, payment limit, invoice creation or earlier unrelated approval supplies no spending authority. `--yes`, `--confirm` and `--send` convey the user's authorization; an agent cannot supply its own.
 

@@ -426,7 +426,7 @@ export async function runPay(
   // Bind the approved operation and settlement terms to one idempotent charge.
   // This digest is local, never sent to the seller or router.
   const terms = [key, request.url, request.method, request.body ?? null, challenge.x402Version,
-    option.network, option.asset.toLowerCase(), option.payTo.toLowerCase(), option.amountAtomic.toString()];
+    option.network, option.asset.toLowerCase(), networkFamily(option.network) === "evm" ? option.payTo.toLowerCase() : option.payTo, option.amountAtomic.toString()];
   plan.confirmPlan = 'plan_' + crypto.createHash('sha256').update(JSON.stringify(terms)).digest('base64url');
   if (confirmPlan !== undefined && confirmPlan !== plan.confirmPlan) {
     throw new SkillError('X402_PLAN_CHANGED', 'The current payment terms differ from the approved preview. Preview again and request fresh approval.');

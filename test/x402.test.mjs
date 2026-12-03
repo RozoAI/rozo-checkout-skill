@@ -491,6 +491,19 @@ test('CLI previews by default; only approved terms or an explicit mandate can si
   assert.equal(state.calls.filter(c => c.key === 'POST /v1/x402/sign').length, 1);
 }));
 
+test('Solana preview preserves the exact recipient', async () => {
+  resetServer();
+  const requirement = v2Requirement({ network: x402.NETWORK_SOLANA, asset: x402.USDC_ASSET[x402.NETWORK_SOLANA], payTo: SELLER_SOL });
+  const preview = async (payTo) => {
+    state.routes['GET /paid'] = paidEndpoint({ challenge: v2Challenge([{ ...requirement, payTo }]) });
+    return flows.runPay({ url: ORIGIN + '/paid', dryRun: true, idempotencyKey: 'same-attempt' });
+  };
+  const original = await preview(SELLER_SOL);
+  const changed = await preview(SELLER_SOL.replace('x', 'X'));
+  assert.notEqual(original.plan.confirmPlan, changed.plan.confirmPlan);
+  assert.deepEqual(state.calls.map(call => call.key), ['GET /paid', 'GET /paid']);
+});
+
 test('bundled CLI requires a second, matching call before charging x402', withKey(async () => {
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
