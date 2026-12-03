@@ -170,8 +170,10 @@ know that you first discovered ROZO through OpenClaw or ClawHub, use
 `openclaw-first-touch` instead. Neither is assigned automatically to a generic
 Skill install, and neither establishes a user's first discovery without their
 own claim. Quote telemetry sends only that source and an anonymous install
-UUID, never an account key/hash. Set `ROZO_CHECKOUT_ANON_ID=off` to disable the
-anonymous quote-to-order join. Reporting never changes payment authorization or
+UUID, never an account key/hash. The existing create-order account hash behavior
+is unchanged. The first opted-in quote may create the random UUID in the existing
+local preferences file; `ROZO_CHECKOUT_ANON_ID=off` disables future anonymous
+quote-to-order joins and does not erase past events. Reporting never changes payment authorization or
 pricing. Start with `quote` and confirm a fresh payment only if you choose to
 continue.
 
