@@ -44,6 +44,8 @@ import {
   TOPUP_MIN_USD,
 } from './lib/x402.mjs';
 import { ATTRIBUTION_CLIENT } from './lib/api.mjs';
+import { validateDepositInstructions } from './lib/guards.mjs';
+import { chainFamily, STELLAR_MEMO_TYPE } from './lib/amounts.mjs';
 
 export const X402_BASE =
   process.env.ROZO_CHECKOUT_X402_BASE || 'https://apiserver.mpprouter.dev/v1/x402';
@@ -244,6 +246,46 @@ export async function runTopup({ amountUsd, coin }, { fetchImpl, blacklist } = {
     throw new SkillError('X402_BAD_TOPUP', 'Rozo returned a topup order without a deposit address.', {
       orderId: deposit.orderId,
     });
+  }
+  // Same completeness rules as checkout deposits: a positive amount, and for
+  // Stellar the per-order memo (the hub address alone credits nobody). On
+  // failure the address is withheld.
+  const verdict = validateDepositInstructions({
+    chainId: preset.chain,
+    tokenSymbol: preset.token,
+    receiverAddress: deposit.address,
+    receiverMemo: typeof deposit.memo === 'string' ? deposit.memo : null,
+    lnInvoice: deposit.lnInvoice,
+    amount: deposit.amount,
+  });
+  if (!verdict.ok) {
+    // Fixed wording per code: the validator's reason can quote upstream field
+    // values, and an address misplaced into another field must not leak here.
+    const reason =
+      verdict.code === 'DEPOSIT_MEMO_REQUIRED'
+        ? 'A Stellar deposit requires a memo, and this topup order did not supply one. Sending without it would very likely lose the funds.'
+        : verdict.code === 'DEPOSIT_INCOMPLETE'
+          ? 'The topup order carries no usable positive deposit amount.'
+          : 'The topup order returned incomplete deposit instructions.';
+    throw new SkillError(
+      verdict.code,
+      `${reason} Do not send anything; the address is withheld.`,
+      { orderId: deposit.orderId },
+    );
+  }
+  if (chainFamily(preset.chain) === 'stellar') {
+    // The memo is always MEMO_TEXT; a numeric-looking memo sent as MEMO_ID is
+    // not matched and the deposit is lost. Refuse a different stated type.
+    const stated = deposit.memoType === null || deposit.memoType === undefined ? '' : String(deposit.memoType).trim();
+    if (stated && !/^(memo_)?text$/i.test(stated)) {
+      throw new SkillError(
+        'DEPOSIT_MEMO_TYPE',
+        `Rozo described the Stellar memo with a type other than ${STELLAR_MEMO_TYPE}, but deposits are matched as ${STELLAR_MEMO_TYPE} only. Do not send anything; the address is withheld.`,
+        { orderId: deposit.orderId },
+      );
+    }
+    deposit.memo = verdict.memo;
+    deposit.memoType = STELLAR_MEMO_TYPE;
   }
   if (deposit.address) {
     const family = /^0x[0-9a-fA-F]{40}$/.test(deposit.address) ? 'evm' : preset.chain === '900' ? 'solana' : 'other';

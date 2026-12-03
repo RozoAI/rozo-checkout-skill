@@ -2,7 +2,8 @@
  * x402 payer: pure helpers. No I/O, no network, no clock unless passed in.
  *
  * What lives here:
- *   - parsing a 402 challenge (x402 v2 PAYMENT-REQUIRED header, x402 v1 JSON body)
+ *   - parsing a 402 challenge (x402 v2 PAYMENT-REQUIRED header, or a JSON body);
+ *     only x402 v2 is paid, a v1 challenge is refused before Rozo is asked
  *   - deciding which `accepts` entries this payer can settle (scheme "exact",
  *     USDC on Base only; Solana USDC is recognized but not paid yet, the
  *     Solana payment leg is coming later)
@@ -34,12 +35,6 @@ export const USDC_DECIMALS = 6;
  */
 export const PAYABLE_NETWORKS = new Set([NETWORK_BASE]);
 export const SOLANA_COMING_LATER = 'Solana payment leg is coming later';
-
-/** x402 v1 used short network names; map the two we support to CAIP-2. */
-const V1_NETWORK_ALIASES = {
-  base: NETWORK_BASE,
-  solana: NETWORK_SOLANA,
-};
 
 /** Address family for the blacklist check, per supported network. */
 export function networkFamily(network) {
@@ -88,6 +83,9 @@ function parseJsonText(text) {
  *            { x402Version: 2, resource, accepts: [{ scheme, network, amount, asset, payTo, maxTimeoutSeconds, extra }] }
  *   x402 v1: JSON body { x402Version: 1, accepts: [{ scheme, network, maxAmountRequired, asset, payTo, ... }] }
  *
+ * A v1 challenge is still parsed (so a rejection reason stays readable), but
+ * selectRequirement refuses to pay it: Rozo signs x402 v2 only.
+ *
  * The v2 header wins when both are present. Throws X402_BAD_CHALLENGE when the
  * response is a 402 without a usable challenge.
  *
@@ -122,9 +120,13 @@ export function parseChallenge({ status, getHeader, bodyText }) {
   };
 }
 
-/** Atomic amount of one requirement as a BigInt, or null when unparsable. */
+/**
+ * Atomic amount of one requirement as a BigInt, or null when unparsable.
+ * Reads `amount` only: that is the field the signer settles, so the budget
+ * check must compare the same number (x402 v1 `maxAmountRequired` is refused).
+ */
 function atomicAmount(req) {
-  const raw = req?.amount ?? req?.maxAmountRequired;
+  const raw = req?.amount;
   if (raw === null || raw === undefined) return null;
   const s = String(raw).trim();
   if (!/^\d+$/.test(s)) return null;
@@ -157,7 +159,8 @@ export function usdToAtomic(value) {
  */
 export function classifyRequirement(req) {
   if (!req || typeof req !== 'object') return { supported: false, reason: 'not an object' };
-  const network = V1_NETWORK_ALIASES[req.network] ?? req.network;
+  // x402 v2 names networks in CAIP-2 form only (no v1 short names).
+  const network = req.network;
   if (req.scheme !== 'exact') {
     return { supported: false, reason: `scheme ${req.scheme} (only exact)`, network };
   }
@@ -206,6 +209,16 @@ export function classifyRequirement(req) {
  *   X402_OVER_BUDGET     something is payable, but every option exceeds the budget
  */
 export function selectRequirement(challenge, { budgetAtomic, prefer } = {}) {
+  // Rozo signs x402 v2 only. Refuse anything else here, before any balance
+  // is touched, instead of letting the signer reject it.
+  if (Number(challenge?.x402Version) !== 2) {
+    throw new SkillError(
+      'X402_UNSUPPORTED_VERSION',
+      `This endpoint uses x402 version ${challenge?.x402Version ?? '?'}; Rozo pays x402 version 2 only ` +
+        '(PAYMENT-REQUIRED header with an "amount" field). Nothing was charged.',
+      { x402Version: challenge?.x402Version ?? null },
+    );
+  }
   const classified = challenge.accepts.map(classifyRequirement);
   const supported = classified.filter((c) => c.supported).map((c) => c.option);
   if (supported.length === 0) {
