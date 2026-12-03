@@ -42,6 +42,8 @@ metadata:
         - ROZO_CHECKOUT_MPP_BASE         # endpoint overrides (testing/self-host)
         - ROZO_CHECKOUT_INTENTS_BASE
         - ROZO_CHECKOUT_INTENT_API
+        - ROZO_CHECKOUT_ANON_ID          # set off to disable anonymous identifiers
+        - OPENROUTER_API_KEY             # order creation only, sends a stable SHA-256 account fingerprint if this variable already exists
         - ROZO_CHECKOUT_UTM_SOURCE       # optional channel label for reporting
         - ROZO_CHECKOUT_X402_KEY         # x402 agent key (else ~/.rozo-checkout/x402-key)
         - ROZO_CHECKOUT_X402_BASE        # x402 endpoint override (testing)
@@ -61,6 +63,18 @@ metadata:
 ---
 
 # Pay a Coinbase Payment Link with Stellar, Solana, BNB Chain, Bitcoin and more
+
+## Optional OpenClaw quote attribution
+
+Use `node scripts/dist/cli.js quote <payment-link> --utm-source openclaw` for an
+opted-in, read-only quote. Only when the user chooses to label this interaction, append
+`--utm-source openclaw` to their quote and subsequent pay command. Use
+`openclaw-first-touch` only when the user explicitly says OpenClaw was their
+first discovery of ROZO. Leave the flag off if they did not choose attribution.
+An opted-in quote sends its source label and a random local install ID to ROZO.
+The quote flow does not read an OpenRouter account key. For order creation,
+see Anonymous attribution below. Set `ROZO_CHECKOUT_ANON_ID=off` to disable
+anonymous identifiers. A quote never authorizes a payment.
 
 ## What this is
 

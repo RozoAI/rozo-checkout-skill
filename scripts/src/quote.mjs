@@ -98,7 +98,8 @@ async function main(argv) {
   const now = Date.now();
   // The beta opt-in is read-only here: it only makes the router SAY whether
   // shielded ZEC is on offer. create-order sends it again, only for ZEC.
-  const quote = await quoteInvoice({ url: String(url), beta: ZEC_BETA_PARAM });
+  const quote = await quoteInvoice({ url: String(url), beta: ZEC_BETA_PARAM,
+    utmSource: typeof args['utm-source'] === 'string' ? args['utm-source'] : undefined });
   const snapshot = snapshotFromQuote(quote);
   const payability = derivePayable(snapshot, now);
 

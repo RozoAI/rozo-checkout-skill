@@ -55513,8 +55513,20 @@ function buildAttribution({ utmSource, identity } = {}) {
   };
 }
 var INTENTS_BASE = process.env.ROZO_CHECKOUT_INTENTS_BASE || "https://intentapiv4.rozo.ai/functions/v1/payment-api";
-async function quoteInvoice({ url, linkId, beta }) {
-  const body = url ? { url } : { payment_id: linkId };
+function buildOpenClawQuoteAttribution({ utmSource, env = process.env, installId = getOrCreateInstallId } = {}) {
+  const source = normalizeUtmSource(utmSource !== void 0 ? utmSource : env.ROZO_CHECKOUT_UTM_SOURCE);
+  if (source !== "openclaw" && source !== "openclaw-first-touch") return void 0;
+  if (attributionDisabled(env)) return void 0;
+  try {
+    const id = installId();
+    return isValidInstallId(id) ? { utm_source: source, install_id: id } : void 0;
+  } catch {
+    return void 0;
+  }
+}
+async function quoteInvoice({ url, linkId, beta, utmSource }) {
+  const attribution = buildOpenClawQuoteAttribution({ utmSource });
+  const body = { ...url ? { url } : { payment_id: linkId }, ...attribution ? { attribution } : {} };
   return postJson(withBeta(`${MPP_BASE}/quote-invoice`, beta), body);
 }
 function withBeta(url, beta) {
@@ -56216,7 +56228,11 @@ async function main(argv) {
     chosenSource = { chainId, tokenSymbol };
   }
   const now = Date.now();
-  const quote = await quoteInvoice({ url: String(url), beta: ZEC_BETA_PARAM });
+  const quote = await quoteInvoice({
+    url: String(url),
+    beta: ZEC_BETA_PARAM,
+    utmSource: typeof args["utm-source"] === "string" ? args["utm-source"] : void 0
+  });
   const snapshot2 = snapshotFromQuote(quote);
   const payability = derivePayable(snapshot2, now);
   const nativeOffered = Object.values(NATIVE_COINS).map((c2) => ({
@@ -56363,7 +56379,8 @@ async function main2(argv) {
     );
   }
   const { linkId: parsedLinkId } = extractLinkId(String(url));
-  const quote = await quoteInvoice({ url: String(url), beta });
+  const utmSource = typeof args["utm-source"] === "string" ? args["utm-source"] : void 0;
+  const quote = await quoteInvoice({ url: String(url), beta, utmSource });
   const snapshot2 = snapshotFromQuote(quote);
   const quoteReceipt = quote?.quoteReceipt ?? null;
   const quotedPricing = checkQuotePricing(snapshot2);
@@ -56426,7 +56443,7 @@ async function main2(argv) {
     source: requested,
     quoteReceipt,
     beta,
-    utmSource: typeof args["utm-source"] === "string" ? args["utm-source"] : void 0,
+    utmSource,
     email
   });
   if (!created?.rozoPaymentId) {
@@ -60306,7 +60323,7 @@ function printFeeLines(payload, currency) {
 }
 async function cmdQuote(opts) {
   if (!opts.json) out(dim("  Reading the payment link\u2026"));
-  const { payload, exitCode } = await step(run, ["--url", opts.target]);
+  const { payload, exitCode } = await step(run, ["--url", opts.target, ...opts.utmSource ? ["--utm-source", opts.utmSource] : []]);
   if (opts.json) {
     printJson(payload);
     return exitCode;
@@ -60488,7 +60505,7 @@ async function cmdPay(opts) {
     invoiceUsd = Number(opts.bitrefill.amount);
   } else if (!opts.source || opts.payer) {
     if (!opts.json) out(dim("  Reading the payment link\u2026"));
-    const q = await step(run, ["--url", opts.target]);
+    const q = await step(run, ["--url", opts.target, ...opts.utmSource ? ["--utm-source", opts.utmSource] : []]);
     if (!q.payload.success) {
       if (opts.json) printJson(q.payload);
       else printError(q.payload);
