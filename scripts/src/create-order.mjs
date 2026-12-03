@@ -129,7 +129,8 @@ async function main(argv) {
   const { linkId: parsedLinkId } = extractLinkId(String(url));
 
   // --- 1. fresh quote -----------------------------------------------------
-  const quote = await quoteInvoice({ url: String(url), beta });
+  const utmSource = typeof args['utm-source'] === 'string' ? args['utm-source'] : undefined;
+  const quote = await quoteInvoice({ url: String(url), beta, utmSource });
   const snapshot = snapshotFromQuote(quote);
   const quoteReceipt = quote?.quoteReceipt ?? null;
 
@@ -202,7 +203,7 @@ async function main(argv) {
     source: requested,
     quoteReceipt,
     beta,
-    utmSource: typeof args['utm-source'] === 'string' ? args['utm-source'] : undefined,
+    utmSource,
     email,
   });
   if (!created?.rozoPaymentId) {
