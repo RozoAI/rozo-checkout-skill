@@ -207,7 +207,7 @@ function maskMemo(memo) {
 // scripts/src/lib/version.mjs
 import { createRequire } from "node:module";
 var PKG_VERSION = (() => {
-  if (true) return "0.1.33";
+  if (true) return "0.1.34";
   const requireFrom = createRequire(import.meta.url);
   for (const candidate of ["../../package.json", "../../../package.json"]) {
     try {
@@ -520,6 +520,14 @@ function depositDigest(source) {
     lnInvoice: source?.lnInvoice ?? null
   });
   return crypto.createHash("sha256").update(canonical, "utf8").digest("hex");
+}
+function orderApprovalPlan(source, terms, expected) {
+  const payload = JSON.stringify([depositDigest(source), ...terms]);
+  const plan = "plan_" + crypto.createHash("sha256").update(payload).digest("base64url");
+  if (expected !== void 0 && expected !== plan) {
+    throw new SkillError("ORDER_PLAN_CHANGED", "The current order differs from the reviewed preview. Preview again and obtain fresh approval.");
+  }
+  return plan;
 }
 function recordConfirmation(rozoPaymentId, { source, invoiceAmount, tier, quoteExpiresAt = null }) {
   return withLock(() => {
@@ -2186,6 +2194,13 @@ async function main(argv) {
   const usd = created.original ?? snapshot.original;
   const family = chainFamily(source.chainId);
   const tier = confirmTier(usd);
+  const planId = orderApprovalPlan(source, [
+    rozoPaymentId,
+    parsedLinkId,
+    created.merchant ?? snapshot.merchant,
+    String(usd),
+    expiry.effectiveDeadlineMs
+  ], args["confirm-plan"]);
   const depositInfo = guard.deposit;
   if (confirmed) {
     recordConfirmation(rozoPaymentId, {
@@ -2284,7 +2299,9 @@ async function main(argv) {
       minutesOfSlack: Math.floor(expiry.msOfSlack / 6e4)
     },
     confirmation: {
-      required: tier,
+      planId,
+      required: "explicit",
+      preauthorizedNarration: tier,
       satisfied: confirmed,
       note: confirmed ? "Confirmation recorded. The send scripts will verify it against the live deposit data." : "BINDING CONFIRMATION POINT. Present chain, token, exact amount, the masked address, the memo requirement, both expiries and the reused flag, and get an explicit yes. Then re-run this command with --confirm to release the full deposit details.",
       warnings: [

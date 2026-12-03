@@ -169,7 +169,7 @@ function maskMemo(memo) {
 // scripts/src/lib/version.mjs
 import { createRequire } from "node:module";
 var PKG_VERSION = (() => {
-  if (true) return "0.1.33";
+  if (true) return "0.1.34";
   const requireFrom = createRequire(import.meta.url);
   for (const candidate of ["../../package.json", "../../../package.json"]) {
     try {
@@ -312,6 +312,7 @@ function getJson(url, opts) {
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import crypto from "node:crypto";
 function stateRoot() {
   return process.env.ROZO_CHECKOUT_STATE_DIR || path.join(os.homedir(), ".rozo-checkout", "state");
 }
@@ -338,6 +339,27 @@ function readState(rozoPaymentId) {
       "The local state file for this order is corrupt. Refusing to act; inspect it manually."
     );
   }
+}
+function depositDigest(source) {
+  const canonical = JSON.stringify({
+    chainId: String(source?.chainId ?? ""),
+    tokenSymbol: String(source?.tokenSymbol ?? "").toUpperCase(),
+    tokenAddress: String(source?.tokenAddress ?? ""),
+    receiverAddress: String(source?.receiverAddress ?? ""),
+    receiverMemo: source?.receiverMemo ?? null,
+    amount: String(source?.amount ?? ""),
+    amountUnit: source?.amountUnit ?? null,
+    lnInvoice: source?.lnInvoice ?? null
+  });
+  return crypto.createHash("sha256").update(canonical, "utf8").digest("hex");
+}
+function orderApprovalPlan(source, terms, expected) {
+  const payload = JSON.stringify([depositDigest(source), ...terms]);
+  const plan = "plan_" + crypto.createHash("sha256").update(payload).digest("base64url");
+  if (expected !== void 0 && expected !== plan) {
+    throw new SkillError("ORDER_PLAN_CHANGED", "The current order differs from the reviewed preview. Preview again and obtain fresh approval.");
+  }
+  return plan;
 }
 function findByLinkId(linkId) {
   const dir = stateRoot();
@@ -992,7 +1014,7 @@ function classifyStatus({
 // scripts/src/lib/blacklist.mjs
 import fs2 from "node:fs";
 import path2 from "node:path";
-import crypto from "node:crypto";
+import crypto2 from "node:crypto";
 import { fileURLToPath } from "node:url";
 var BlacklistError = class extends Error {
   constructor(code, message) {
@@ -1027,7 +1049,7 @@ function parseBlacklist(doc) {
     }
     addresses.push(e.address);
   }
-  const digest = crypto.createHash("sha256").update(JSON.stringify(addresses), "utf8").digest("hex");
+  const digest = crypto2.createHash("sha256").update(JSON.stringify(addresses), "utf8").digest("hex");
   if (typeof provenance.addressesSha256 !== "string" || !provenance.addressesSha256) {
     throw new BlacklistError("BLACKLIST_UNAVAILABLE", "Blacklist provenance digest is missing.");
   }
@@ -1729,6 +1751,7 @@ async function main(argv) {
       );
     }
   }
+  const planId = orderApprovalPlan(source, [id, finalWindow.effectiveDeadlineMs], args["confirm-plan"]);
   const expiresAt = payment?.expiresAt ?? snap.expiry?.expiresAt ?? null;
   const msRemaining = Number.isFinite(finalWindow.effectiveDeadlineMs) ? finalWindow.effectiveDeadlineMs - Date.now() : NaN;
   const expiresIn = Number.isFinite(msRemaining) ? formatRemaining(msRemaining) : null;
@@ -1740,6 +1763,7 @@ async function main(argv) {
     resumable: true,
     outcome: "awaiting_deposit",
     confirmed,
+    planId,
     rozoPaymentId: id,
     linkId: snap.linkId ?? payment?.orderId ?? null,
     provider: snap.provider,

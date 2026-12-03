@@ -240,9 +240,9 @@ test('CLI: dry runs that fail early send no report (pay --send --dry-run, x402 p
   assert.ok(mock.calls.some((c) => c.url === '/paid-endpoint'));
   assert.equal(reports().length, 0);
 
-  // The same x402 failure without --dry-run is reported.
+  // The same x402 failure during explicitly authorized execution is reported.
   mock.calls = [];
-  const real = await runPay({ ROZO_CHECKOUT_REPORT: '1' }, ['x402', 'pay', `${ORIGIN}/paid-endpoint`, '--json']);
+  const real = await runPay({ ROZO_CHECKOUT_REPORT: '1' }, ['x402', 'pay', `${ORIGIN}/paid-endpoint`, '--preauthorized', '--max-usd', '1', '--json']);
   assert.equal(real.code, x.code);
   assert.equal(reports().length, 1);
   assert.equal(JSON.parse(reports()[0].body).flow, 'x402');

@@ -201,11 +201,12 @@ private key (EVM and Solana only); every other path is keyless.
 
 ## x402: pay any x402 API from a prepaid balance
 
+A quote or request to wait authorizes preview only. Ordinary payment requires approval of the exact payee, asset, amount and network. For x402, preview the authorized unpaid request, show plan details, and repeat only after approval with --confirm-plan <plan.confirmPlan> --idempotency-key <plan.idempotencyKey>. A changed plan fails before signing. Only already authorized automation may pass --preauthorized with an explicit --max-usd.
 For endpoints that answer HTTP 402 with x402 payment requirements. Fund a Rozo
 balance once with the coin you hold, then pay many small x402 calls from it.
 
   node scripts/dist/cli.js x402 topup 20 --with usdt-solana     # one-time deposit address
-  node scripts/dist/cli.js x402 pay <url> [--method POST] [--body '...'] [--header 'K: V'] [--max-usd 1.00]
+  node scripts/dist/cli.js x402 pay <url> --dry-run --json [--method POST] [--body '...'] [--header 'K: V'] [--max-usd 1.00]
   node scripts/dist/cli.js x402 balance
 
 Payment leg (what the seller receives): USDC on Base (eip155:8453) only,

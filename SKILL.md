@@ -3,14 +3,14 @@ name: rozo-checkout
 description: >
   Quote my OpenRouter link in USDT on BNB Chain or Solana and wait for my confirmation.
   OpenClaw quick start: https://checkout.rozo.ai/openclaw?utm_source=clawhub&utm_medium=skill_listing&utm_campaign=openclaw
-  Install with clawhub install @shawnmuggle/rozo-checkout --version 0.1.33.
+  Install with clawhub install @shawnmuggle/rozo-checkout --version 0.1.34.
   Pay Coinbase links and sessions or Bitrefill invoices with supported stablecoins,
   native coins, BTC Lightning or quote-gated shielded ZEC (Beta, external wallet).
   Optional wallet signing and prepaid x402 payments can spend funds.
   Selecting OpenClaw attribution links payments using a persistent install ID.
   Credential-derived attribution requires separate explicit consent.
 metadata:
-  version: 0.1.33
+  version: 0.1.34
 
   # Declared capabilities — what this skill can actually do, so reviewers and
   # scanners do not have to reverse-engineer it from the bundle.
@@ -65,10 +65,10 @@ metadata:
 
 [OpenClaw quick start](https://checkout.rozo.ai/openclaw?utm_source=clawhub&utm_medium=skill_listing&utm_campaign=openclaw)
 
-Open the [ClawHub security audit](https://clawhub.ai/shawnmuggle/skills/rozo-checkout/security-audit) and select the published version you reviewed. Install that exact version in your OpenClaw workspace, as shown for v0.1.33 below.
+Open the [ClawHub security audit](https://clawhub.ai/shawnmuggle/skills/rozo-checkout/security-audit) and select the published version you reviewed. Install that exact version in your OpenClaw workspace, as shown for v0.1.34 below.
 
 ```bash
-clawhub install @shawnmuggle/rozo-checkout --version 0.1.33
+clawhub install @shawnmuggle/rozo-checkout --version 0.1.34
 ```
 
 Paste a fresh OpenRouter crypto payment link into this prompt:
@@ -289,8 +289,7 @@ created successfully in practice. Pass the user's amount through and surface
 OpenRouter's own validation error if one appears.
 
 **Consent to create the invoice is never consent to pay it.** Payment
-continues at Step 2 of the normal flow with its own confirmation thresholds,
-unchanged.
+requires its own spending authorization. If the user requested only the invoice or a quote, return it and stop.
 
 ## Runtime
 
@@ -357,6 +356,7 @@ holds unrelated credentials. If theirs lives elsewhere, pass `--env-file
 | `ROZO_CHECKOUT_SOL_KEY` | `send-sol.js` | **Mode B only.** Raw base58 secret key or JSON byte array. For unattended automation; `~/.config/solana/id.json` is used first when present. |
 | `ROZO_CHECKOUT_RPC_<chainId>` | send scripts | optional RPC override, e.g. `ROZO_CHECKOUT_RPC_8453` |
 | `ROZO_CHECKOUT_STATE_DIR` | all | optional; defaults to `$HOME/.rozo-checkout/state` |
+
 Default orders send the CLI label and any caller-specified channel to the Rozo router. To include a persistent random UUID, set `ROZO_CHECKOUT_ANON_ID=on` or choose the documented OpenClaw reporting channel. The UUID is saved in `~/.rozo-checkout/prefs.json`. Separately, `ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION=on` permits order creation to read an exported `OPENROUTER_API_KEY` and send its prefixed SHA-256 hash to the router. That hash links orders using the same key and can be matched by someone who already knows the key. Quotes never read the key. Set `ROZO_CHECKOUT_ANON_ID=off` to disable both identity fields, including on OpenClaw requests.
 
 Keys are read from the environment **only**. Never pass a key as a command-line
@@ -365,25 +365,21 @@ message. If the shell does not already export the key, ask the user to export
 it themselves — do not go hunting through `.env` files. The send scripts refuse
 to run if a `.env` in the working directory is tracked by git.
 
-## Confirmation thresholds
+## Spending authorization
 
-Read the USD amount from the invoice (`invoice.amount`).
+A request to quote, inspect, check status or wait for confirmation authorizes only the requested preview. Stop after reporting it, at every amount, even with a saved wallet or previous automation approval. The OpenClaw starter prompt ends after the quote. Do not create an order, top up, release payment instructions, sign or submit in that flow. Coinbase uses `quote`; for Bitrefill explain the supplied invoice terms and that the full deposit quote requires creating an order. Ask before creating one. For x402 use the preview below only if the user authorized the underlying unpaid HTTP request, including its method and body.
 
-| Amount | Confirmation | Narration |
-|---|---|---|
-| `≤ $1.00` | none — proceed | silent, report the result |
-| `≤ $10.00` | none — proceed | one narrating line |
-| `> $10.00` | **one explicit yes/no** | full summary, wait for "yes" |
+For a request to pay, show the merchant, invoice, chain and token, exact amount including fees, destination or payee, memo requirement and expiry as applicable. Obtain the user's explicit approval for those terms before the funding or signing step. If the terms change, preview again. A wallet, prepaid balance, CLI flag, payment limit, invoice creation or earlier unrelated approval supplies no spending authority. `--yes`, `--confirm` and `--send` convey the user's authorization; an agent cannot supply its own.
 
-The binding confirmation happens at **step 4 (final confirm)**, never before —
-the pre-create preview cannot bind because the deposit address, the exact
-deposit amount and the order expiry do not exist yet.
+**Previously authorized small payments.** Use the following narration policy only when the user explicitly approved unattended spending covering this merchant or endpoint, operation, asset, amount, frequency and time window. A request to wait overrides standing approval. Outside its scope ask for a fresh yes. Apply the same checks to a resumed order, external wallet handoff, shielded ZEC, Mode B and prepaid x402.
 
-This is **enforced in code, not just documented**. `create-order.js` withholds
-the full deposit address, memo and BOLT11 until it is re-run with `--confirm`,
-and `--confirm` writes a confirmation record bound to a digest of those exact
-instructions. The send scripts refuse to run without both `--send` and a
-confirmation record whose digest still matches the live deposit data.
+| Invoice amount | With matching standing authority and no request to wait |
+|---|---|
+| Up to $1 | Execute within scope and report the result. |
+| Over $1 through $10 | Give a one-line summary before proceeding within scope. |
+| Over $10 | Present the exact terms and wait for a fresh yes. |
+
+For Coinbase and Bitrefill, the final terms become available after order preparation. A request to pay permits preparing the preview. The runtime withholds the full deposit details until `--confirm` and checks the recorded digest before a local send. The agent is responsible for checking actual user authorization before passing flags.
 
 ## The flow
 
@@ -485,11 +481,11 @@ About to pay:
 Confirm? (yes/no)
 ```
 
-Only after an explicit yes (per the threshold table), re-run the **exact same
-command with `--confirm`**:
+After the user approves these terms, or a matching small-payment mandate covers them, re-run the **exact same
+command with `--confirm --confirm-plan <confirmation.planId>`**:
 
 ```bash
-node scripts/dist/create-order.js --url "<coinbase link>" --chain 900 --token USDT --confirm
+node scripts/dist/create-order.js --url "<coinbase link>" --chain 900 --token USDT --confirm --confirm-plan <confirmation.planId>
 ```
 
 That reuses the same order, re-runs every check, releases the full `deposit`
@@ -628,7 +624,7 @@ or needs a human · `2` usage.
 
 ```bash
 node scripts/dist/resume.js <rozoPaymentId>            # masked summary + pay page
-node scripts/dist/resume.js <rozoPaymentId> --confirm  # full deposit block, after the user's yes
+node scripts/dist/resume.js <rozoPaymentId> --confirm --confirm-plan <planId>  # after approval of the preview
 # or: node scripts/dist/cli.js resume <uuid> --json [--yes]
 ```
 
@@ -686,13 +682,15 @@ so the agent can fund once with whatever coin it holds and then pay many small
 x402 calls without a wallet of its own.
 
 ```bash
-# 1. Fund the balance once, with any supported coin (prints a one-time deposit address)
+# Top up only on a separate user request; this creates an order.
 node scripts/dist/cli.js x402 topup 20 --with usdt-solana
-# 2. Call a paid endpoint: reads the 402, Rozo signs, the request is replayed with PAYMENT-SIGNATURE
-node scripts/dist/cli.js x402 pay https://api.example.com/v1/search --method POST --body '{"q":"..."}'
+# Preview an authorized unpaid HTTP request. No signing or debit.
+node scripts/dist/cli.js x402 pay https://api.example.com/v1/search --dry-run --json --method POST --body '{"q":"..."}'
 # 3. Check what is left
 node scripts/dist/cli.js x402 balance
 ```
+
+For an ordinary payment, show the endpoint, amount, network, asset and payee from the preview and wait for approval. Repeat the same request with `--confirm-plan <plan.confirmPlan> --idempotency-key <plan.idempotencyKey>`, removing `--dry-run`. A changed plan stops before signing. A quote-only request ends at the preview. The unpaid request still reaches the endpoint; for a POST or another side-effecting method, obtain permission for that request first. Under a matching standing mandate only, a caller can use `--preauthorized --max-usd <approved cap>`. Top-up approval does not extend to spending the balance.
 
 Coverage, kept separate on purpose:
 

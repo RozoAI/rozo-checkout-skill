@@ -40,7 +40,7 @@ import {
 import { formatRemaining } from './lib/expiry.mjs';
 import { reuseGuard } from './lib/guards.mjs';
 import { assertNotBlacklisted, loadBlacklist } from './lib/blacklist.mjs';
-import { createOrderRecord, recordConfirmation, readState, findByLinkId } from './lib/state.mjs';
+import { orderApprovalPlan, createOrderRecord, recordConfirmation, readState, findByLinkId } from './lib/state.mjs';
 import { SUPPORT, contactEmailFromArgs, contactEmailAttached } from './lib/support.mjs';
 import {
   PROVIDER_BITREFILL,
@@ -242,6 +242,9 @@ async function main(argv) {
   });
 
   const tier = confirmTier(invoice.amount);
+  const planId = orderApprovalPlan(source, [
+    rozoPaymentId, invoice.invoiceId, invoice.address, invoice.amount, expiry.effectiveDeadlineMs,
+  ], args['confirm-plan']);
   if (confirmed) recordConfirmation(rozoPaymentId, { source, invoiceAmount: invoice.amount, tier });
 
   const family = chainFamily(source.chainId);
@@ -317,7 +320,9 @@ async function main(argv) {
       minutesOfSlack: Math.floor(expiry.msOfSlack / 60000),
     },
     confirmation: {
-      required: tier,
+      planId,
+      required: 'explicit',
+      preauthorizedNarration: tier,
       satisfied: confirmed,
       note: confirmed
         ? 'Confirmation recorded. The send scripts will verify it against the live deposit data.'

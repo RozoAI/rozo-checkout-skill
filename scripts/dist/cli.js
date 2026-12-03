@@ -43271,6 +43271,14 @@ function depositDigest(source) {
   });
   return crypto2.createHash("sha256").update(canonical, "utf8").digest("hex");
 }
+function orderApprovalPlan(source, terms, expected) {
+  const payload = JSON.stringify([depositDigest(source), ...terms]);
+  const plan = "plan_" + crypto2.createHash("sha256").update(payload).digest("base64url");
+  if (expected !== void 0 && expected !== plan) {
+    throw new SkillError("ORDER_PLAN_CHANGED", "The current order differs from the reviewed preview. Preview again and obtain fresh approval.");
+  }
+  return plan;
+}
 function recordConfirmation(rozoPaymentId, { source, invoiceAmount, tier, quoteExpiresAt = null }) {
   return withLock(() => {
     const state = readState(rozoPaymentId);
@@ -55359,7 +55367,7 @@ function displayPath(p) {
 // scripts/src/lib/version.mjs
 import { createRequire } from "node:module";
 var PKG_VERSION = (() => {
-  if (true) return "0.1.33";
+  if (true) return "0.1.34";
   const requireFrom = createRequire(import.meta.url);
   for (const candidate of ["../../package.json", "../../../package.json"]) {
     try {
@@ -56689,6 +56697,13 @@ async function main2(argv) {
   const usd = created.original ?? snapshot2.original;
   const family = chainFamily(source.chainId);
   const tier = confirmTier(usd);
+  const planId = orderApprovalPlan(source, [
+    rozoPaymentId,
+    parsedLinkId,
+    created.merchant ?? snapshot2.merchant,
+    String(usd),
+    expiry.effectiveDeadlineMs
+  ], args["confirm-plan"]);
   const depositInfo = guard.deposit;
   if (confirmed) {
     recordConfirmation(rozoPaymentId, {
@@ -56787,7 +56802,9 @@ async function main2(argv) {
       minutesOfSlack: Math.floor(expiry.msOfSlack / 6e4)
     },
     confirmation: {
-      required: tier,
+      planId,
+      required: "explicit",
+      preauthorizedNarration: tier,
       satisfied: confirmed,
       note: confirmed ? "Confirmation recorded. The send scripts will verify it against the live deposit data." : "BINDING CONFIRMATION POINT. Present chain, token, exact amount, the masked address, the memo requirement, both expiries and the reused flag, and get an explicit yes. Then re-run this command with --confirm to release the full deposit details.",
       warnings: [
@@ -57133,6 +57150,13 @@ async function main3(argv) {
     expiresAt: payment?.expiresAt ?? null
   });
   const tier = confirmTier2(invoice.amount);
+  const planId = orderApprovalPlan(source, [
+    rozoPaymentId,
+    invoice.invoiceId,
+    invoice.address,
+    invoice.amount,
+    expiry.effectiveDeadlineMs
+  ], args["confirm-plan"]);
   if (confirmed) recordConfirmation(rozoPaymentId, { source, invoiceAmount: invoice.amount, tier });
   const family = chainFamily(source.chainId);
   const depositInfo = guard.deposit;
@@ -57200,7 +57224,9 @@ async function main3(argv) {
       minutesOfSlack: Math.floor(expiry.msOfSlack / 6e4)
     },
     confirmation: {
-      required: tier,
+      planId,
+      required: "explicit",
+      preauthorizedNarration: tier,
       satisfied: confirmed,
       note: confirmed ? "Confirmation recorded. The send scripts will verify it against the live deposit data." : "BINDING CONFIRMATION POINT. Present the Bitrefill invoice id, the USDC amount Bitrefill receives, the coin and exact amount to send, the masked deposit address and the expiry, and get an explicit yes. Then re-run with --confirm to release the full deposit details.",
       warnings: [
@@ -57976,6 +58002,7 @@ async function main6(argv) {
       );
     }
   }
+  const planId = orderApprovalPlan(source, [id, finalWindow.effectiveDeadlineMs], args["confirm-plan"]);
   const expiresAt = payment?.expiresAt ?? snap.expiry?.expiresAt ?? null;
   const msRemaining = Number.isFinite(finalWindow.effectiveDeadlineMs) ? finalWindow.effectiveDeadlineMs - Date.now() : NaN;
   const expiresIn = Number.isFinite(msRemaining) ? formatRemaining(msRemaining) : null;
@@ -57987,6 +58014,7 @@ async function main6(argv) {
     resumable: true,
     outcome: "awaiting_deposit",
     confirmed,
+    planId,
     rozoPaymentId: id,
     linkId: snap.linkId ?? payment?.orderId ?? null,
     provider: snap.provider,
@@ -59416,8 +59444,8 @@ async function run8(argv = process.argv.slice(2)) {
 
 // scripts/src/lib/x402-args.mjs
 var X402_SUBCOMMANDS = ["topup", "pay", "balance"];
-var BOOLEAN = /* @__PURE__ */ new Set(["json", "dry-run", "help"]);
-var VALUE = /* @__PURE__ */ new Set(["with", "method", "body", "header", "max-usd", "prefer", "idempotency-key"]);
+var BOOLEAN = /* @__PURE__ */ new Set(["json", "dry-run", "preauthorized", "help"]);
+var VALUE = /* @__PURE__ */ new Set(["with", "method", "body", "header", "max-usd", "prefer", "idempotency-key", "confirm-plan"]);
 var REPEATABLE = /* @__PURE__ */ new Set(["header"]);
 var UUID_RE2 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 var X402_HELP = `rozo-checkout x402: pay any x402 API from a prepaid Rozo balance.
@@ -59439,7 +59467,9 @@ PAY OPTIONS
   --header 'Name: value'  extra request header; repeat for more
   --max-usd <n>           most this one call may cost (default 1.00)
   --idempotency-key <id>  reuse after an interrupted run so you are not charged twice
-  --dry-run               read the 402 and show what would be paid; sign nothing
+  --dry-run               preview the challenge without signing (default)
+  --confirm-plan <id>     pay on the exact reviewed terms; reuse the preview idempotency key
+  --preauthorized         execute an already authorized request with its explicit --max-usd
 
 Payment leg: USDC on Base only (eip155:8453, x402 scheme "exact").
 Solana payment leg is coming later.
@@ -59461,6 +59491,9 @@ function parseX402Args(argv) {
       if (eq !== -1) {
         value = key.slice(eq + 1);
         key = key.slice(0, eq);
+      }
+      if (key === "preauthorized" && value !== void 0 && value !== "true" && value !== "false") {
+        throw new CliError("BAD_VALUE", "--preauthorized accepts only true or false.");
       }
       if (BOOLEAN.has(key)) {
         flags[key] = value === void 0 ? true : value !== "false";
@@ -59496,12 +59529,21 @@ function parseX402Args(argv) {
   if (!X402_SUBCOMMANDS.includes(sub)) {
     throw new CliError("UNKNOWN_COMMAND", `Unknown x402 command "${sub}". Expected one of: ${X402_SUBCOMMANDS.join(", ")}.`);
   }
+  if (sub !== "pay" && ("dry-run" in flags || "confirm-plan" in flags || "preauthorized" in flags)) {
+    throw new CliError("BAD_VALUE", "Payment preview and approval flags apply only to x402 pay. No top-up was created.");
+  }
   if (sub === "balance") return { command: "x402", sub, json };
   if (sub === "topup") {
     const amount = positional[2];
     if (!amount) throw new CliError("MISSING_TARGET", "Usage: rozo-checkout x402 topup <usd> --with <coin>");
     if (!flags.with) throw new CliError("MISSING_PRESET", "A coin is required, e.g. --with usdt-solana");
     return { command: "x402", sub, json, amount, coin: flags.with };
+  }
+  if (flags.preauthorized && (!flags["max-usd"] || flags["confirm-plan"] !== void 0)) {
+    throw new CliError("BAD_VALUE", "--preauthorized needs an explicit --max-usd and cannot be combined with --confirm-plan.");
+  }
+  if (flags["confirm-plan"] !== void 0 && (!/^plan_[A-Za-z0-9_-]{43}$/.test(flags["confirm-plan"]) || !UUID_RE2.test(flags["idempotency-key"] ?? ""))) {
+    throw new CliError("BAD_VALUE", "--confirm-plan needs the preview plan ID and its --idempotency-key.");
   }
   const url = positional[2];
   if (!url) throw new CliError("MISSING_TARGET", "Usage: rozo-checkout x402 pay <url>");
@@ -59525,7 +59567,8 @@ function parseX402Args(argv) {
     maxUsd: flags["max-usd"],
     prefer: flags.prefer ? String(flags.prefer).toLowerCase() : void 0,
     idempotencyKey: flags["idempotency-key"],
-    dryRun: flags["dry-run"] === true
+    confirmPlan: flags["confirm-plan"],
+    dryRun: flags["dry-run"] === true || !flags["confirm-plan"] && !flags.preauthorized
   };
 }
 function isX402Argv(argv) {
@@ -60063,7 +60106,7 @@ async function signWithRetry(signBody, { key, fetchImpl, sleep: sleep2 = default
     }
   }
 }
-async function runPay({ url, method = "GET", headers = {}, body, maxUsd = DEFAULT_MAX_USD, prefer, idempotencyKey, dryRun = false }, { fetchImpl = globalThis.fetch, sleep: sleep2 = defaultSleep2, blacklist, uuid = () => crypto8.randomUUID() } = {}) {
+async function runPay({ url, method = "GET", headers = {}, body, maxUsd = DEFAULT_MAX_USD, prefer, idempotencyKey, confirmPlan, dryRun = false }, { fetchImpl = globalThis.fetch, sleep: sleep2 = defaultSleep2, blacklist, uuid = () => crypto8.randomUUID() } = {}) {
   let target;
   try {
     target = new URL(url);
@@ -60105,6 +60148,21 @@ async function runPay({ url, method = "GET", headers = {}, body, maxUsd = DEFAUL
     budgetUsd: formatUsdc(budgetAtomic),
     idempotencyKey: key
   };
+  const terms = [
+    key,
+    request2.url,
+    request2.method,
+    request2.body ?? null,
+    challenge2.x402Version,
+    option.network,
+    option.asset.toLowerCase(),
+    option.payTo.toLowerCase(),
+    option.amountAtomic.toString()
+  ];
+  plan.confirmPlan = "plan_" + crypto8.createHash("sha256").update(JSON.stringify(terms)).digest("base64url");
+  if (confirmPlan !== void 0 && confirmPlan !== plan.confirmPlan) {
+    throw new SkillError("X402_PLAN_CHANGED", "The current payment terms differ from the approved preview. Preview again and request fresh approval.");
+  }
   if (dryRun) {
     return {
       success: true,
@@ -61645,7 +61703,7 @@ async function cmdResume(opts) {
       go = await askYesNo(`  ${bold("Show the deposit details to pay this now?")} [y/N] `);
     }
     if (go) {
-      const second = await step(run6, [opts.target, "--confirm"]);
+      const second = await step(run6, [opts.target, "--confirm", "--confirm-plan", payload.planId]);
       payload = second.payload;
       exitCode = second.exitCode;
     }
@@ -61919,7 +61977,7 @@ async function cmdPay(opts) {
     }
   }
   if (!opts.json) out(dim("  Confirming and releasing the deposit details\u2026 (no money moves yet)"));
-  const confirmed = await step(createFlow, [...baseArgs, "--confirm"]);
+  const confirmed = await step(createFlow, [...baseArgs, "--confirm", "--confirm-plan", p.confirmation.planId]);
   if (!confirmed.payload.success) {
     if (opts.json) printJson(confirmed.payload);
     else {
@@ -62113,6 +62171,7 @@ async function cmdX402(opts) {
         maxUsd: opts.maxUsd,
         prefer: opts.prefer,
         idempotencyKey: opts.idempotencyKey,
+        confirmPlan: opts.confirmPlan,
         dryRun: opts.dryRun
       });
       if (payload?.dryRun) attemptTrace.skip = true;
@@ -62177,14 +62236,14 @@ async function cmdX402(opts) {
   if (printable.dryRun) {
     const p = printable.plan;
     err(`  Would pay ${bold(`${p.amountUsd} USDC`)} on ${p.networkLabel} to ${p.payTo} (budget ${p.budgetUsd}).`);
-    err(dim(`  idempotencyKey ${p.idempotencyKey}`));
+    err(dim(`  After approval, repeat with --confirm-plan ${p.confirmPlan} --idempotency-key ${p.idempotencyKey}`));
     return EXIT_OK;
   }
   if (printable.paid) {
     const p = printable.payment;
     err(`  ${green("Paid")} ${p.amountUsd} USDC on ${p.networkLabel} \u2192 HTTP ${printable.status}`);
     if (p.settlement?.transaction) err(dim(`  tx ${p.settlement.transaction}`));
-    err(dim(`  idempotencyKey ${p.idempotencyKey}`));
+    err(dim(`  After approval, repeat with --confirm-plan ${p.confirmPlan} --idempotency-key ${p.idempotencyKey}`));
   } else {
     err(dim(`  HTTP ${printable.status}, no payment needed.`));
   }
