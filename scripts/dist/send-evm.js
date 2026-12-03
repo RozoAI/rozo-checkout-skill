@@ -41446,6 +41446,7 @@ var EXIT_UNCONFIRMED = 3;
 function redact(text) {
   if (text === null || text === void 0) return text;
   let s = typeof text === "string" ? text : String(text);
+  s = s.replace(/(Solana error #\d+); Decode this error by running `[^`\n]*`/g, "$1");
   s = s.replace(/0x[0-9a-fA-F]{64}/g, "0x<redacted>");
   s = s.replace(/\b[0-9a-fA-F]{64}\b/g, "<redacted>");
   s = s.replace(/\b[1-9A-HJ-NP-Za-km-z]{80,90}\b/g, "<redacted>");
@@ -53350,7 +53351,7 @@ function promptPassphrase(prompt = "  Keystore passphrase: ") {
 // scripts/src/lib/version.mjs
 import { createRequire } from "node:module";
 var PKG_VERSION = (() => {
-  if (true) return "0.1.32";
+  if (true) return "0.1.33";
   const requireFrom = createRequire(import.meta.url);
   for (const candidate of ["../../package.json", "../../../package.json"]) {
     try {
