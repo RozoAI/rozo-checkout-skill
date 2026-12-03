@@ -712,6 +712,16 @@ test('topup: a Stellar deposit always states memo type MEMO_TEXT, even for a num
     flows.runTopup({ amountUsd: '20', coin: 'usdc-stellar' }),
     (e) => e.code === 'DEPOSIT_MEMO_TYPE' && !e.message.includes(STELLAR_HUB),
   );
+  // An address misplaced into memoType is not echoed either.
+  resetServer();
+  state.routes['POST /v1/x402/topup'] = {
+    status: 200,
+    body: { paymentId: 'pay_s4', deposit: { chainId: '1500', tokenSymbol: 'USDC', address: STELLAR_HUB, amount: '20', memo: '65371582', memoType: STELLAR_HUB } },
+  };
+  await assert.rejects(
+    flows.runTopup({ amountUsd: '20', coin: 'usdc-stellar' }),
+    (e) => e.code === 'DEPOSIT_MEMO_TYPE' && !JSON.stringify({ m: e.message, d: e.details }).includes(STELLAR_HUB),
+  );
 }));
 
 test('bundled CLI topup prints the Stellar memo with MEMO_TEXT, and no address when the memo is missing', withKey(async () => {
@@ -741,7 +751,7 @@ test('bundled CLI topup prints the Stellar memo with MEMO_TEXT, and no address w
 }));
 
 test('topup: a missing, zero, negative or unparsable deposit amount is withheld', withKey(async () => {
-  for (const amount of [undefined, null, '', '0', '0.00', '-5', 'abc', '1e2']) {
+  for (const amount of [undefined, null, '', '0', '0.00', '-5', 'abc', '1e2', SELLER_SOL]) {
     resetServer();
     state.routes['POST /v1/x402/topup'] = {
       status: 200,

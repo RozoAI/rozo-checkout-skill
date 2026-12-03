@@ -259,9 +259,17 @@ export async function runTopup({ amountUsd, coin }, { fetchImpl, blacklist } = {
     amount: deposit.amount,
   });
   if (!verdict.ok) {
+    // Fixed wording per code: the validator's reason can quote upstream field
+    // values, and an address misplaced into another field must not leak here.
+    const reason =
+      verdict.code === 'DEPOSIT_MEMO_REQUIRED'
+        ? 'A Stellar deposit requires a memo, and this topup order did not supply one. Sending without it would very likely lose the funds.'
+        : verdict.code === 'DEPOSIT_INCOMPLETE'
+          ? 'The topup order carries no usable positive deposit amount.'
+          : 'The topup order returned incomplete deposit instructions.';
     throw new SkillError(
       verdict.code,
-      `${verdict.reason} Do not send anything; the address is withheld.`,
+      `${reason} Do not send anything; the address is withheld.`,
       { orderId: deposit.orderId },
     );
   }
@@ -272,7 +280,7 @@ export async function runTopup({ amountUsd, coin }, { fetchImpl, blacklist } = {
     if (stated && !/^(memo_)?text$/i.test(stated)) {
       throw new SkillError(
         'DEPOSIT_MEMO_TYPE',
-        `Rozo described the Stellar memo as ${stated}, but deposits are matched as ${STELLAR_MEMO_TYPE} only. Do not send anything; the address is withheld.`,
+        `Rozo described the Stellar memo with a type other than ${STELLAR_MEMO_TYPE}, but deposits are matched as ${STELLAR_MEMO_TYPE} only. Do not send anything; the address is withheld.`,
         { orderId: deposit.orderId },
       );
     }
