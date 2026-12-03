@@ -23,7 +23,7 @@ description: >
   known to work: "which services can I pay", "can I pay <service>", or
   `rozo-checkout merchants [--find <name|domain>]`.
 metadata:
-  version: 0.1.31
+  version: 0.1.32
 
   # Declared capabilities — what this skill can actually do, so reviewers and
   # scanners do not have to reverse-engineer it from the bundle.
@@ -76,10 +76,10 @@ metadata:
 
 ## Start in OpenClaw
 
-Open the [ClawHub security audit](https://clawhub.ai/shawnmuggle/skills/rozo-checkout/security-audit) and select the published version you reviewed. Install that exact version in your OpenClaw workspace, replacing the placeholder below.
+Open the [ClawHub security audit](https://clawhub.ai/shawnmuggle/skills/rozo-checkout/security-audit) and select the published version you reviewed. Install that exact version in your OpenClaw workspace, as shown for v0.1.32 below.
 
 ```bash
-clawhub install @shawnmuggle/rozo-checkout --version <reviewed-version>
+clawhub install @shawnmuggle/rozo-checkout --version 0.1.32
 ```
 
 Paste a fresh OpenRouter crypto payment link into this prompt:
