@@ -1,6 +1,7 @@
 ---
 name: rozo-checkout
 description: >
+  Top up OpenRouter credits in OpenClaw with USDT on BNB Chain or Solana.
   Use when an agent needs to pay OpenRouter, Venice, Porkbun or any other
   service that gives a payments.coinbase.com payment link, with the crypto it already holds: USDT/USDC on Solana, BNB Chain, Ethereum, Polygon or
   Arbitrum, USDC on Base or Stellar, BTC over Lightning, or a native coin (ETH
@@ -46,6 +47,8 @@ metadata:
         - ROZO_CHECKOUT_INTENTS_BASE
         - ROZO_CHECKOUT_INTENT_API
         - ROZO_CHECKOUT_UTM_SOURCE       # optional channel label for reporting
+        - ROZO_CHECKOUT_ANON_ID          # optional; set off to disable install_id and account_hash attribution
+        - OPENROUTER_API_KEY             # optional, if already exported; only the derived SHA-256 account_hash is sent, never the raw key
         - ROZO_CHECKOUT_X402_KEY         # x402 agent key (else ~/.rozo-checkout/x402-key)
         - ROZO_CHECKOUT_X402_BASE        # x402 endpoint override (testing)
     filesystem:
@@ -63,7 +66,26 @@ metadata:
   default_mode_needs_no_credentials: true
 ---
 
-# Pay a Coinbase Payment Link with Stellar, Solana, BNB Chain, Bitcoin and more
+# ROZO Checkout: Pay OpenRouter with USDT
+
+## Start in OpenClaw
+
+Install the existing skill in your OpenClaw workspace:
+
+```bash
+clawhub install @shawnmuggle/rozo-checkout
+```
+
+Paste a fresh OpenRouter crypto payment link into this prompt:
+
+> Use ROZO Checkout to quote this OpenRouter payment link in USDT on BNB Chain: [paste link]. Show me the total and expiry, then wait for my confirmation.
+
+You can also choose USDT on Solana. Review the invoice amount, total, network
+and expiry before confirming. Do not send funds until you confirm and the
+server returns the deposit instructions.
+
+Quick start: https://checkout.rozo.ai/agent.html
+
 
 ## What this is
 
@@ -142,8 +164,8 @@ https://checkout.rozo.ai/services.json, which the site, the ROZO Checkout MCP
 server and this CLI all read. Do not answer from memory; ask the CLI:
 
 ```bash
-npx @rozoai/checkout merchants --json                  # all known services
-npx @rozoai/checkout merchants --find venice.ai --json  # one service, by name or domain
+npx @rozoai/checkout@0.1.30 merchants --json                  # all known services
+npx @rozoai/checkout@0.1.30 merchants --find venice.ai --json  # one service, by name or domain
 ```
 
 It is read-only (no order, no key). The output says `source: "live"` or, when
@@ -170,7 +192,7 @@ Stripe checkout is not supported by this skill.
 2. Run, with the coin the user actually holds:
 
    ```bash
-   npx @rozoai/checkout pay --bitrefill-invoice <id> --to <0x…> --amount <USDC> \
+   npx @rozoai/checkout@0.1.30 pay --bitrefill-invoice <id> --to <0x…> --amount <USDC> \
      --expires-at <ISO> --with usdc-stellar      # or --from stellar-usdc, usdt-solana, …
    ```
 
@@ -588,7 +610,7 @@ run. When it is false, `nextAction.reason` carries the gate's code
 
 ```bash
 node scripts/dist/receipt.js --rozo-payment-id <uuid>
-# or: npx @rozoai/checkout receipt <uuid> --json
+# or: npx @rozoai/checkout@0.1.30 receipt <uuid> --json
 ```
 
 One read, nothing created or sent. It answers three questions separately:
@@ -608,7 +630,7 @@ or needs a human · `2` usage.
 ```bash
 node scripts/dist/resume.js <rozoPaymentId>            # masked summary + pay page
 node scripts/dist/resume.js <rozoPaymentId> --confirm  # full deposit block, after the user's yes
-# or: npx @rozoai/checkout resume <uuid> --json [--yes]
+# or: npx @rozoai/checkout@0.1.30 resume <uuid> --json [--yes]
 ```
 
 Read `resumable` and `outcome`. `awaiting_deposit` re-shows the order (same
@@ -666,11 +688,11 @@ x402 calls without a wallet of its own.
 
 ```bash
 # 1. Fund the balance once, with any supported coin (prints a one-time deposit address)
-npx @rozoai/checkout x402 topup 20 --with usdt-solana
+npx @rozoai/checkout@0.1.30 x402 topup 20 --with usdt-solana
 # 2. Call a paid endpoint: reads the 402, Rozo signs, the request is replayed with PAYMENT-SIGNATURE
-npx @rozoai/checkout x402 pay https://api.example.com/v1/search --method POST --body '{"q":"..."}'
+npx @rozoai/checkout@0.1.30 x402 pay https://api.example.com/v1/search --method POST --body '{"q":"..."}'
 # 3. Check what is left
-npx @rozoai/checkout x402 balance
+npx @rozoai/checkout@0.1.30 x402 balance
 ```
 
 Coverage, kept separate on purpose:
