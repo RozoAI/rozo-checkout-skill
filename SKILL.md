@@ -1,6 +1,7 @@
 ---
 name: rozo-checkout
 description: >
+  Top up OpenRouter credits in OpenClaw with USDT on BNB Chain or Solana.
   Use when an agent needs to pay OpenRouter, Venice, Porkbun or any other
   service that gives a payments.coinbase.com payment link, with the crypto it already holds: USDT/USDC on Solana, BNB Chain, Ethereum, Polygon or
   Arbitrum, USDC on Base or Stellar, BTC over Lightning, or a native coin (ETH
@@ -71,7 +72,24 @@ metadata:
   default_mode_needs_no_credentials: true
 ---
 
-# Pay a Coinbase Payment Link with Stellar, Solana, BNB Chain, Bitcoin and more
+# Pay OpenRouter with USDT in OpenClaw
+
+## Start in OpenClaw
+
+Open the [ClawHub security audit](https://clawhub.ai/shawnmuggle/skills/rozo-checkout/security-audit) and select the published version you reviewed. Install that exact version in your OpenClaw workspace, replacing the placeholder below.
+
+```bash
+clawhub install @shawnmuggle/rozo-checkout --version <reviewed-version>
+```
+
+Paste a fresh OpenRouter crypto payment link into this prompt:
+
+> Use ROZO Checkout to quote my OpenRouter payment link in USDT on BNB Chain. Show me the total and expiry, then wait for my confirmation. My link is [paste link].
+
+You can also choose USDT on Solana. Check the invoice amount, total, network and expiry before confirming. Use the deposit instructions returned for that order.
+
+[OpenClaw quick start](https://checkout.rozo.ai/openclaw?utm_source=clawhub&utm_medium=skill_listing&utm_campaign=openclaw)
+
 
 ## Verify the local CLI
 
@@ -351,7 +369,7 @@ holds unrelated credentials. If theirs lives elsewhere, pass `--env-file
 | `ROZO_CHECKOUT_SOL_KEY` | `send-sol.js` | **Mode B only.** Raw base58 secret key or JSON byte array. For unattended automation; `~/.config/solana/id.json` is used first when present. |
 | `ROZO_CHECKOUT_RPC_<chainId>` | send scripts | optional RPC override, e.g. `ROZO_CHECKOUT_RPC_8453` |
 | `ROZO_CHECKOUT_STATE_DIR` | all | optional; defaults to `$HOME/.rozo-checkout/state` |
-Default orders send the CLI label and any caller-specified channel to the Rozo router. To include a persistent random UUID, set `ROZO_CHECKOUT_ANON_ID=on` or choose the documented OpenClaw reporting channel. The UUID is saved in `~/.rozo-checkout/prefs.json`. Separately, `ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION=on` permits order creation to read an exported `OPENROUTER_API_KEY` and send its prefixed SHA-256 hash to the router. That hash links orders using the same key. Quotes never read the key. Set `ROZO_CHECKOUT_ANON_ID=off` to disable both identity fields, including on OpenClaw requests.
+Default orders send the CLI label and any caller-specified channel to the Rozo router. To include a persistent random UUID, set `ROZO_CHECKOUT_ANON_ID=on` or choose the documented OpenClaw reporting channel. The UUID is saved in `~/.rozo-checkout/prefs.json`. Separately, `ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION=on` permits order creation to read an exported `OPENROUTER_API_KEY` and send its prefixed SHA-256 hash to the router. That hash links orders using the same key and can be matched by someone who already knows the key. Quotes never read the key. Set `ROZO_CHECKOUT_ANON_ID=off` to disable both identity fields, including on OpenClaw requests.
 
 Keys are read from the environment **only**. Never pass a key as a command-line
 argument, never print one, never write one into a file, a prompt or a commit
