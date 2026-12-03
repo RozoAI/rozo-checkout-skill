@@ -25,6 +25,15 @@ test('redact removes key material', () => {
   assert.ok(!redact(`key ${arr}`).includes('63'));
 });
 
+test('Solana error output keeps the error code and drops external decoder instructions and context', () => {
+  const prefix = 'RPC failed: Solana error #123';
+  const hint = '; Decode this error by running `npx @solana/errors decode -- 123';
+  for (const context of ['', " 'opaque-context'"]) {
+    assert.equal(redact(prefix + hint + context + '`'), prefix);
+  }
+  assert.equal(redact('RPC failed: blockhash expired'), 'RPC failed: blockhash expired');
+});
+
 test('redact strips credentials out of provider URLs', () => {
   const cases = [
     'https://eth-mainnet.g.alchemy.com/v2/SUPERSECRETKEY123',

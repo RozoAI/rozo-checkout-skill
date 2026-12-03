@@ -1,29 +1,16 @@
 ---
 name: rozo-checkout
 description: >
-  Top up OpenRouter credits in OpenClaw with USDT on BNB Chain or Solana.
-  Use when an agent needs to pay OpenRouter, Venice, Porkbun or any other
-  service that gives a payments.coinbase.com payment link, with the crypto it already holds: USDT/USDC on Solana, BNB Chain, Ethereum, Polygon or
-  Arbitrum, USDC on Base or Stellar, BTC over Lightning, or a native coin (ETH
-  on Ethereum, Base or Arbitrum, BNB, SOL, POL), with no Coinbase account. The
-  shielded Zcash (ZEC) beta route issues deposit instructions for the caller’s external wallet. A
-  bridge creates a one-time deposit order for that coin, then a funder wallet
-  settles the Coinbase invoice. Triggers on a
-  payments.coinbase.com/payment-links/pl_* (or
-  payment-sessions/paymentSession_*) URL, on "rozo-checkout" / "pay this link
-  with bitcoin", or when a user asks to top up OpenRouter credits with crypto
-  and has no link yet (OpenRouter's crypto credits API returns 410 Gone).
-  Also pays a Bitrefill invoice created with "USDC on Base": triggers on
-  "pay bitrefill", "bitrefill invoice", or an invoice id plus a Base USDC
-  address and amount from Bitrefill. Supports Coinbase payment links and
-  Bitrefill invoices only (not Stripe). Also pays any x402 API (HTTP 402,
-  PAYMENT-REQUIRED) from a prepaid Rozo balance: triggers on "x402", "402
-  Payment Required", "pay this x402 endpoint"; the payment leg is USDC on
-  Base only (Solana payment leg is coming later). To see which services are
-  known to work: "which services can I pay", "can I pay <service>", or
-  `rozo-checkout merchants [--find <name|domain>]`.
+  Quote my OpenRouter link in USDT on BNB Chain or Solana and wait for my confirmation.
+  OpenClaw quick start: https://checkout.rozo.ai/openclaw?utm_source=clawhub&utm_medium=skill_listing&utm_campaign=openclaw
+  Install with clawhub install @shawnmuggle/rozo-checkout --version 0.1.33.
+  Pay Coinbase links and sessions or Bitrefill invoices with supported stablecoins,
+  native coins, BTC Lightning or quote-gated shielded ZEC (Beta, external wallet).
+  Optional wallet signing and prepaid x402 payments can spend funds.
+  Selecting OpenClaw attribution links payments using a persistent install ID.
+  Credential-derived attribution requires separate explicit consent.
 metadata:
-  version: 0.1.32
+  version: 0.1.33
 
   # Declared capabilities — what this skill can actually do, so reviewers and
   # scanners do not have to reverse-engineer it from the bundle.
@@ -76,10 +63,12 @@ metadata:
 
 ## Start in OpenClaw
 
-Open the [ClawHub security audit](https://clawhub.ai/shawnmuggle/skills/rozo-checkout/security-audit) and select the published version you reviewed. Install that exact version in your OpenClaw workspace, as shown for v0.1.32 below.
+[OpenClaw quick start](https://checkout.rozo.ai/openclaw?utm_source=clawhub&utm_medium=skill_listing&utm_campaign=openclaw)
+
+Open the [ClawHub security audit](https://clawhub.ai/shawnmuggle/skills/rozo-checkout/security-audit) and select the published version you reviewed. Install that exact version in your OpenClaw workspace, as shown for v0.1.33 below.
 
 ```bash
-clawhub install @shawnmuggle/rozo-checkout --version 0.1.32
+clawhub install @shawnmuggle/rozo-checkout --version 0.1.33
 ```
 
 Paste a fresh OpenRouter crypto payment link into this prompt:
@@ -88,7 +77,6 @@ Paste a fresh OpenRouter crypto payment link into this prompt:
 
 You can also choose USDT on Solana. Check the invoice amount, total, network and expiry before confirming. Use the deposit instructions returned for that order.
 
-[OpenClaw quick start](https://checkout.rozo.ai/openclaw?utm_source=clawhub&utm_medium=skill_listing&utm_campaign=openclaw)
 
 
 ## Verify the local CLI

@@ -41,6 +41,10 @@ export function redact(text) {
   if (text === null || text === undefined) return text;
   let s = typeof text === 'string' ? text : String(text);
 
+  // Solana's production SDK embeds an external decoder command and base64
+  // provider context in its error message. Expose just the useful error code.
+  s = s.replace(/(Solana error #\d+); Decode this error by running `[^`\n]*`/g, '$1');
+
   // Key material.
   s = s.replace(/0x[0-9a-fA-F]{64}/g, '0x<redacted>');
   s = s.replace(/\b[0-9a-fA-F]{64}\b/g, '<redacted>');
