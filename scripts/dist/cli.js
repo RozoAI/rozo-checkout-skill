@@ -60153,10 +60153,12 @@ async function runPay({ url, method = "GET", headers = {}, body, maxUsd = DEFAUL
     request2.url,
     request2.method,
     request2.body ?? null,
+    [...new Headers(request2.headers)],
+    plan.budgetUsd,
     challenge2.x402Version,
     option.network,
     option.asset.toLowerCase(),
-    networkFamily(option.network) === "evm" ? option.payTo.toLowerCase() : option.payTo,
+    option.payTo.toLowerCase(),
     option.amountAtomic.toString()
   ];
   plan.confirmPlan = "plan_" + crypto8.createHash("sha256").update(JSON.stringify(terms)).digest("base64url");

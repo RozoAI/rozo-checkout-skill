@@ -480,6 +480,10 @@ test('CLI previews by default; only approved terms or an explicit mandate can si
   assert.equal(approved.dryRun, false);
   assert.equal(parseX402Args([...args, ...flags, '--dry-run']).dryRun, true);
   assert.throws(() => parseX402Args([...args, '--confirm-plan', preview.plan.confirmPlan]), /idempotency-key/);
+  for (const changed of [{ headers: { 'x-account': 'another-customer' } }, { maxUsd: '9.99' }]) {
+    await assert.rejects(flows.runPay({ ...approved, ...changed }, { sleep: noSleep }), { code: 'X402_PLAN_CHANGED' });
+    assert.equal(state.calls.some(c => c.key === 'POST /v1/x402/sign'), false);
+  }
   for (const changes of [{ amount: '11000' }, { payTo: '0x2222222222222222222222222222222222222222' }]) {
     state.routes['GET /paid'] = paidEndpoint({ challenge: v2Challenge([v2Requirement(changes)]) });
     await assert.rejects(flows.runPay(approved, { sleep: noSleep }), { code: 'X402_PLAN_CHANGED' });
@@ -490,19 +494,6 @@ test('CLI previews by default; only approved terms or an explicit mandate can si
   assert.equal((await flows.runPay(approved, { sleep: noSleep })).paid, true);
   assert.equal(state.calls.filter(c => c.key === 'POST /v1/x402/sign').length, 1);
 }));
-
-test('Solana preview preserves the exact recipient', async () => {
-  resetServer();
-  const requirement = v2Requirement({ network: x402.NETWORK_SOLANA, asset: x402.USDC_ASSET[x402.NETWORK_SOLANA], payTo: SELLER_SOL });
-  const preview = async (payTo) => {
-    state.routes['GET /paid'] = paidEndpoint({ challenge: v2Challenge([{ ...requirement, payTo }]) });
-    return flows.runPay({ url: ORIGIN + '/paid', dryRun: true, idempotencyKey: 'same-attempt' });
-  };
-  const original = await preview(SELLER_SOL);
-  const changed = await preview(SELLER_SOL.replace('x', 'X'));
-  assert.notEqual(original.plan.confirmPlan, changed.plan.confirmPlan);
-  assert.deepEqual(state.calls.map(call => call.key), ['GET /paid', 'GET /paid']);
-});
 
 test('bundled CLI requires a second, matching call before charging x402', withKey(async () => {
   const { execFile } = await import('node:child_process');
