@@ -15,8 +15,8 @@ import { CliError } from './cli-args.mjs';
 
 export const X402_SUBCOMMANDS = ['topup', 'pay', 'balance'];
 
-const BOOLEAN = new Set(['json', 'dry-run', 'help']);
-const VALUE = new Set(['with', 'method', 'body', 'header', 'max-usd', 'prefer', 'idempotency-key']);
+const BOOLEAN = new Set(['json', 'dry-run', 'preauthorized', 'help']);
+const VALUE = new Set(['with', 'method', 'body', 'header', 'max-usd', 'prefer', 'idempotency-key', 'confirm-plan']);
 const REPEATABLE = new Set(['header']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -39,7 +39,9 @@ PAY OPTIONS
   --header 'Name: value'  extra request header; repeat for more
   --max-usd <n>           most this one call may cost (default 1.00)
   --idempotency-key <id>  reuse after an interrupted run so you are not charged twice
-  --dry-run               read the 402 and show what would be paid; sign nothing
+  --dry-run               preview the challenge without signing (default)
+  --confirm-plan <id>     pay on the exact reviewed terms; reuse the preview idempotency key
+  --preauthorized         execute an already authorized request with its explicit --max-usd
 
 Payment leg: USDC on Base only (eip155:8453, x402 scheme "exact").
 Solana payment leg is coming later.
@@ -62,6 +64,9 @@ export function parseX402Args(argv) {
       if (eq !== -1) {
         value = key.slice(eq + 1);
         key = key.slice(0, eq);
+      }
+      if (key === 'preauthorized' && value !== undefined && value !== 'true' && value !== 'false') {
+        throw new CliError('BAD_VALUE', '--preauthorized accepts only true or false.');
       }
       if (BOOLEAN.has(key)) {
         flags[key] = value === undefined ? true : value !== 'false';
@@ -100,6 +105,9 @@ export function parseX402Args(argv) {
     throw new CliError('UNKNOWN_COMMAND', `Unknown x402 command "${sub}". Expected one of: ${X402_SUBCOMMANDS.join(', ')}.`);
   }
 
+  if (sub !== 'pay' && ('dry-run' in flags || 'confirm-plan' in flags || 'preauthorized' in flags)) {
+    throw new CliError('BAD_VALUE', 'Payment preview and approval flags apply only to x402 pay. No top-up was created.');
+  }
   if (sub === 'balance') return { command: 'x402', sub, json };
 
   if (sub === 'topup') {
@@ -110,6 +118,13 @@ export function parseX402Args(argv) {
   }
 
   // pay
+  if (flags.preauthorized && (!flags['max-usd'] || flags['confirm-plan'] !== undefined)) {
+    throw new CliError('BAD_VALUE', '--preauthorized needs an explicit --max-usd and cannot be combined with --confirm-plan.');
+  }
+  if (flags['confirm-plan'] !== undefined &&
+      (!/^plan_[A-Za-z0-9_-]{43}$/.test(flags['confirm-plan']) || !UUID_RE.test(flags['idempotency-key'] ?? ''))) {
+    throw new CliError('BAD_VALUE', '--confirm-plan needs the preview plan ID and its --idempotency-key.');
+  }
   const url = positional[2];
   if (!url) throw new CliError('MISSING_TARGET', 'Usage: rozo-checkout x402 pay <url>');
   if (flags.prefer !== undefined && !['base', 'solana'].includes(String(flags.prefer).toLowerCase())) {
@@ -132,7 +147,8 @@ export function parseX402Args(argv) {
     maxUsd: flags['max-usd'],
     prefer: flags.prefer ? String(flags.prefer).toLowerCase() : undefined,
     idempotencyKey: flags['idempotency-key'],
-    dryRun: flags['dry-run'] === true,
+    confirmPlan: flags['confirm-plan'],
+    dryRun: flags['dry-run'] === true || (!flags['confirm-plan'] && !flags.preauthorized),
   };
 }
 

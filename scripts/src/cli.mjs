@@ -507,7 +507,7 @@ async function cmdResume(opts) {
       go = await askYesNo(`  ${bold('Show the deposit details to pay this now?')} [y/N] `);
     }
     if (go) {
-      const second = await step(runResume, [opts.target, '--confirm']);
+      const second = await step(runResume, [opts.target, '--confirm', '--confirm-plan', payload.planId]);
       payload = second.payload;
       exitCode = second.exitCode;
     }
@@ -865,7 +865,7 @@ async function cmdPay(opts) {
 
   // --- 3. confirm phase: releases the full deposit block -------------------
   if (!opts.json) out(dim('  Confirming and releasing the deposit details… (no money moves yet)'));
-  const confirmed = await step(createFlow, [...baseArgs, '--confirm']);
+  const confirmed = await step(createFlow, [...baseArgs, '--confirm', '--confirm-plan', p.confirmation.planId]);
   if (!confirmed.payload.success) {
     if (opts.json) printJson(confirmed.payload);
     else {
@@ -1094,6 +1094,7 @@ async function cmdX402(opts) {
         maxUsd: opts.maxUsd,
         prefer: opts.prefer,
         idempotencyKey: opts.idempotencyKey,
+        confirmPlan: opts.confirmPlan,
         dryRun: opts.dryRun,
       });
       if (payload?.dryRun) attemptTrace.skip = true;
@@ -1163,14 +1164,14 @@ async function cmdX402(opts) {
   if (printable.dryRun) {
     const p = printable.plan;
     err(`  Would pay ${bold(`${p.amountUsd} USDC`)} on ${p.networkLabel} to ${p.payTo} (budget ${p.budgetUsd}).`);
-    err(dim(`  idempotencyKey ${p.idempotencyKey}`));
+    err(dim(`  After approval, repeat with --confirm-plan ${p.confirmPlan} --idempotency-key ${p.idempotencyKey}`));
     return EXIT_OK;
   }
   if (printable.paid) {
     const p = printable.payment;
     err(`  ${green('Paid')} ${p.amountUsd} USDC on ${p.networkLabel} → HTTP ${printable.status}`);
     if (p.settlement?.transaction) err(dim(`  tx ${p.settlement.transaction}`));
-    err(dim(`  idempotencyKey ${p.idempotencyKey}`));
+    err(dim(`  After approval, repeat with --confirm-plan ${p.confirmPlan} --idempotency-key ${p.idempotencyKey}`));
   } else {
     err(dim(`  HTTP ${printable.status}, no payment needed.`));
   }

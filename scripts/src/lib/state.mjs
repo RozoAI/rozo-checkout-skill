@@ -226,6 +226,16 @@ export function depositDigest(source) {
   return crypto.createHash('sha256').update(canonical, 'utf8').digest('hex');
 }
 
+/** Verify that the order shown to the user still has the approved terms. */
+export function orderApprovalPlan(source, terms, expected) {
+  const payload = JSON.stringify([depositDigest(source), ...terms]);
+  const plan = 'plan_' + crypto.createHash('sha256').update(payload).digest('base64url');
+  if (expected !== undefined && expected !== plan) {
+    throw new SkillError('ORDER_PLAN_CHANGED', 'The current order differs from the reviewed preview. Preview again and obtain fresh approval.');
+  }
+  return plan;
+}
+
 /**
  * Record that a human was shown the full deposit instructions and said yes
  * (PLAN §3 step 6b). This is what makes a later `--send` legitimate.

@@ -461,6 +461,56 @@ test('pay: --dry-run reads the challenge and signs nothing', async () => {
   assert.equal(state.calls.length, 1);
 });
 
+test('CLI previews by default; only approved terms or an explicit mandate can sign', withKey(async () => {
+  resetServer();
+  const url = `${ORIGIN}/paid`;
+  const args = ['x402', 'pay', url];
+  const previewArgs = parseX402Args(args);
+  assert.equal(previewArgs.dryRun, true);
+  assert.throws(() => parseX402Args([...args, '--preauthorized=off', '--max-usd', '1']), /true or false/);
+  assert.throws(() => parseX402Args(['x402', 'topup', '1', '--with', 'usdc-solana', '--dry-run']), /only to x402 pay/);
+  assert.equal(parseX402Args([...args, '--max-usd', '1']).dryRun, true);
+  assert.throws(() => parseX402Args([...args, '--preauthorized']), /explicit --max-usd/);
+  assert.equal(parseX402Args([...args, '--preauthorized', '--max-usd', '1']).dryRun, false);
+  state.routes['GET /paid'] = paidEndpoint({ challenge: v2Challenge([v2Requirement()]) });
+  const preview = await flows.runPay(previewArgs, { sleep: noSleep });
+  assert.equal(state.calls.some(c => c.key === 'POST /v1/x402/sign'), false);
+  const flags = ['--confirm-plan', preview.plan.confirmPlan, '--idempotency-key', preview.plan.idempotencyKey];
+  const approved = parseX402Args([...args, ...flags]);
+  assert.equal(approved.dryRun, false);
+  assert.equal(parseX402Args([...args, ...flags, '--dry-run']).dryRun, true);
+  assert.throws(() => parseX402Args([...args, '--confirm-plan', preview.plan.confirmPlan]), /idempotency-key/);
+  for (const changes of [{ amount: '11000' }, { payTo: '0x2222222222222222222222222222222222222222' }]) {
+    state.routes['GET /paid'] = paidEndpoint({ challenge: v2Challenge([v2Requirement(changes)]) });
+    await assert.rejects(flows.runPay(approved, { sleep: noSleep }), { code: 'X402_PLAN_CHANGED' });
+    assert.equal(state.calls.some(c => c.key === 'POST /v1/x402/sign'), false);
+  }
+  state.routes['GET /paid'] = paidEndpoint({ challenge: v2Challenge([v2Requirement()]) });
+  state.routes['POST /v1/x402/sign'] = { status: 200, body: { paymentSignature: 'SIGNED', paymentId: 'xp_mock' } };
+  assert.equal((await flows.runPay(approved, { sleep: noSleep })).paid, true);
+  assert.equal(state.calls.filter(c => c.key === 'POST /v1/x402/sign').length, 1);
+}));
+
+test('bundled CLI requires a second, matching call before charging x402', withKey(async () => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const run = promisify(execFile);
+  const args = ['scripts/dist/cli.js', 'x402', 'pay', `${ORIGIN}/paid`, '--json'];
+  resetServer();
+  state.routes['GET /paid'] = paidEndpoint({ challenge: v2Challenge([v2Requirement()]) });
+  state.routes['POST /v1/x402/sign'] = { status: 200, body: { paymentSignature: 'SIGNED' } };
+  const { plan, dryRun } = JSON.parse((await run(process.execPath, args)).stdout);
+  assert.equal(dryRun, true);
+  assert.equal(state.calls.some(c => c.key === 'POST /v1/x402/sign'), false);
+  const options = ['--confirm-plan', plan.confirmPlan, '--idempotency-key', plan.idempotencyKey];
+  state.routes['GET /paid'] = paidEndpoint({ challenge: v2Challenge([v2Requirement({ amount: '9000' })]) });
+  await assert.rejects(run(process.execPath, [...args, ...options]), e => JSON.parse(e.stdout).error.code === 'X402_PLAN_CHANGED');
+  assert.equal(state.calls.some(c => c.key === 'POST /v1/x402/sign'), false);
+  state.routes['GET /paid'] = paidEndpoint({ challenge: v2Challenge([v2Requirement()]) });
+  assert.equal(JSON.parse((await run(process.execPath, [...args, ...options])).stdout).paid, true);
+  assert.equal(state.calls.filter(c => c.key === 'POST /v1/x402/sign').length, 1);
+}));
+
 test('pay without a key explains how to get one', async () => {
   resetServer();
   state.routes['GET /paid'] = paidEndpoint({ challenge: v2Challenge([v2Requirement()]) });

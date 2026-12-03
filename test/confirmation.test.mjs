@@ -115,3 +115,15 @@ test('confirming an order that does not exist locally is refused', () => {
     );
   });
 });
+
+test('reviewed order binds display terms, receiver, memo, amount, denomination and expiry', async () => {
+  const { orderApprovalPlan } = await import('../scripts/src/lib/state.mjs');
+  const source = { amount: '0.10', tokenSymbol: 'USDC', receiverAddress: 'fixture-A', receiverMemo: '42', chainId: '1500' };
+  const terms = ['order-A', 'merchant-A', '0.10', 20000];
+  const plan = orderApprovalPlan(source, terms);
+  assert.equal(orderApprovalPlan(source, terms, plan), plan);
+  for (const drift of [{amount:'0.11'}, {receiverAddress:'fixture-B'}, {receiverMemo:'24'}, {chainId:'1'}, {tokenSymbol:'USDT'}]) {
+    assert.throws(() => orderApprovalPlan({...source, ...drift}, terms, plan), {code:'ORDER_PLAN_CHANGED'});
+  }
+  assert.throws(() => orderApprovalPlan(source, [...terms.slice(0, -1), 18000], plan), {code:'ORDER_PLAN_CHANGED'});
+});

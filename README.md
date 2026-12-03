@@ -161,9 +161,10 @@ Install it as a skill, or just run the CLI:
 # OpenClaw / ClawHub
 clawhub install rozo-checkout
 
-# Any agent that can run a shell: review the quote, then pay unattended
+# Quote only: stop after reporting the quote.
+# For a separately authorized payment, review the exact order terms before confirming.
 node scripts/dist/cli.js quote <coinbase-link>
-node scripts/dist/cli.js pay <coinbase-link> --with usdt-solana --yes
+node scripts/dist/cli.js pay <coinbase-link> --with usdt-solana
 ```
 
 The payload is the same everywhere: the one-liner above, or point the agent at
@@ -465,6 +466,7 @@ one at a time, and pay each deposit right after it is created.
 
 ```bash
 #!/usr/bin/env bash
+# Use only with an explicit mandate covering each payment and a bounded batch.
 # links.txt: one Coinbase link per line (payment-links/pl_* or payment-sessions/paymentSession_*)
 mkdir -p runs
 while IFS= read -r link; do

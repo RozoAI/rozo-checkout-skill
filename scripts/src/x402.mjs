@@ -374,7 +374,7 @@ export async function signWithRetry(signBody, { key, fetchImpl, sleep = defaultS
 }
 
 export async function runPay(
-  { url, method = 'GET', headers = {}, body, maxUsd = DEFAULT_MAX_USD, prefer, idempotencyKey, dryRun = false },
+  { url, method = 'GET', headers = {}, body, maxUsd = DEFAULT_MAX_USD, prefer, idempotencyKey, confirmPlan, dryRun = false },
   { fetchImpl = globalThis.fetch, sleep = defaultSleep, blacklist, uuid = () => crypto.randomUUID() } = {},
 ) {
   let target;
@@ -423,6 +423,14 @@ export async function runPay(
     budgetUsd: formatUsdc(budgetAtomic),
     idempotencyKey: key,
   };
+  // Bind the approved operation and settlement terms to one idempotent charge.
+  // This digest is local, never sent to the seller or router.
+  const terms = [key, request.url, request.method, request.body ?? null, challenge.x402Version,
+    option.network, option.asset.toLowerCase(), option.payTo.toLowerCase(), option.amountAtomic.toString()];
+  plan.confirmPlan = 'plan_' + crypto.createHash('sha256').update(JSON.stringify(terms)).digest('base64url');
+  if (confirmPlan !== undefined && confirmPlan !== plan.confirmPlan) {
+    throw new SkillError('X402_PLAN_CHANGED', 'The current payment terms differ from the approved preview. Preview again and request fresh approval.');
+  }
   if (dryRun) {
     return {
       success: true,

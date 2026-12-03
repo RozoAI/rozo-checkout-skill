@@ -27,7 +27,7 @@ import { isZecSource, zecStatusOf } from './lib/zec.mjs';
 import { reuseGuard } from './lib/guards.mjs';
 import { assertNotBlacklisted, loadBlacklist } from './lib/blacklist.mjs';
 import { formatRemaining, checkExpiry, priceLockFor } from './lib/expiry.mjs';
-import { readState } from './lib/state.mjs';
+import { orderApprovalPlan, readState } from './lib/state.mjs';
 import { SUPPORT } from './lib/support.mjs';
 import { snapshot, statusGuidance, EXPIRED_UNFUNDED_GUIDANCE } from './status.mjs';
 
@@ -265,6 +265,7 @@ async function main(argv) {
     }
   }
 
+  const planId = orderApprovalPlan(source, [id, finalWindow.effectiveDeadlineMs], args['confirm-plan']);
   const expiresAt = payment?.expiresAt ?? snap.expiry?.expiresAt ?? null;
   // What the payer must beat is the effective deadline finalWindow already
   // computed: the earliest of the order, the Coinbase link and, for a native
@@ -282,6 +283,7 @@ async function main(argv) {
     resumable: true,
     outcome: 'awaiting_deposit',
     confirmed,
+    planId,
     rozoPaymentId: id,
     linkId: snap.linkId ?? payment?.orderId ?? null,
     provider: snap.provider,

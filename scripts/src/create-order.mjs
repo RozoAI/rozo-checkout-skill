@@ -68,7 +68,7 @@ import {
   normalizeMerchant,
 } from './lib/guards.mjs';
 import { assertNotBlacklisted, loadBlacklist } from './lib/blacklist.mjs';
-import { createOrderRecord, recordConfirmation, readState } from './lib/state.mjs';
+import { orderApprovalPlan, createOrderRecord, recordConfirmation, readState } from './lib/state.mjs';
 import { SUPPORT, contactEmailFromArgs, contactEmailAttached } from './lib/support.mjs';
 
 function confirmTier(usdAmount) {
@@ -465,6 +465,9 @@ async function main(argv) {
   const usd = created.original ?? snapshot.original;
   const family = chainFamily(source.chainId);
   const tier = confirmTier(usd);
+  const planId = orderApprovalPlan(source, [
+    rozoPaymentId, parsedLinkId, created.merchant ?? snapshot.merchant, String(usd), expiry.effectiveDeadlineMs,
+  ], args['confirm-plan']);
 
   // `guard.deposit` was produced by validateDepositInstructions: the amount is
   // parsable and positive, Lightning has a BOLT11, Stellar has its memo.
@@ -589,7 +592,9 @@ async function main(argv) {
     },
 
     confirmation: {
-      required: tier,
+      planId,
+      required: 'explicit',
+      preauthorizedNarration: tier,
       satisfied: confirmed,
       note: confirmed
         ? 'Confirmation recorded. The send scripts will verify it against the live deposit data.'
