@@ -480,6 +480,10 @@ test('CLI previews by default; only approved terms or an explicit mandate can si
   assert.equal(approved.dryRun, false);
   assert.equal(parseX402Args([...args, ...flags, '--dry-run']).dryRun, true);
   assert.throws(() => parseX402Args([...args, '--confirm-plan', preview.plan.confirmPlan]), /idempotency-key/);
+  for (const changed of [{ headers: { 'x-account': 'another-customer' } }, { maxUsd: '9.99' }]) {
+    await assert.rejects(flows.runPay({ ...approved, ...changed }, { sleep: noSleep }), { code: 'X402_PLAN_CHANGED' });
+    assert.equal(state.calls.some(c => c.key === 'POST /v1/x402/sign'), false);
+  }
   for (const changes of [{ amount: '11000' }, { payTo: '0x2222222222222222222222222222222222222222' }]) {
     state.routes['GET /paid'] = paidEndpoint({ challenge: v2Challenge([v2Requirement(changes)]) });
     await assert.rejects(flows.runPay(approved, { sleep: noSleep }), { code: 'X402_PLAN_CHANGED' });
