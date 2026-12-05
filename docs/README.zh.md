@@ -2,10 +2,7 @@
 
 [English](../README.md) | **简体中文** | [日本語](README.ja.md) | [Español](README.es.md)
 
-用一种 **OpenRouter Coinbase 收款链接 (Payment Link)** 本身收不了的币去付款 —— 走
-闪电网络的 BTC，Solana、BNB Chain、Ethereum、Polygon、Arbitrum、Base、Stellar 上的
-USDT/USDC，或者原生币：Ethereum、Base、Arbitrum 上的 ETH，以及 BNB、SOL、POL。Coinbase 收款链接只接受 Base 上的 USDC；本工具把你实际持有的币通过
-一座桥路由过去，再由一个出资钱包代你结清账单。无需账号、无需 API key、无需浏览器。
+用 USDC、USDT、ETH、BNB、POL、SOL 或闪电网络上的 BTC 为 OpenRouter 充值。通过 ROZO Checkout CLI 或 Agent Skill 获取报价，再从钱包或交易所付款。
 
 ```bash
 node scripts/dist/cli.js pay <coinbase-link>

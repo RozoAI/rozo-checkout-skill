@@ -2,18 +2,15 @@
 
 **English** | [简体中文](docs/README.zh.md) | [日本語](docs/README.ja.md) | [Español](docs/README.es.md)
 
-### When your agent needs to pay OpenRouter, Venice, Porkbun or another service with the crypto you already hold
+### Pay OpenRouter with USDC, USDT, ETH, BNB, POL, SOL or BTC over Lightning
 
-OpenRouter crypto top-ups and other Coinbase-hosted invoices settle in USDC on
-Base. This skill pays them from whatever you hold instead, and it does three
-things the official path cannot:
+Use the ROZO Checkout CLI or agent skill to quote an OpenRouter top-up and pay
+from your wallet or exchange.
 
-- **Pay from the chain you are already on.** USDT or USDC on Solana, BNB Chain,
-  Ethereum, Polygon or Arbitrum, USDC on Base or Stellar, BTC over Lightning, or
-  a native coin: ETH on Ethereum, Base or Arbitrum, BNB, SOL or POL. Coinbase's
-  own direct pay takes USDC on Base.
-- **No Coinbase account.** Pay the deposit address from any wallet or straight
-  from an exchange withdrawal. No sign-up, no API key, no browser.
+- **Stablecoins.** Pay with USDC or USDT on Solana, BNB Chain, Ethereum,
+  Polygon or Arbitrum, or with USDC on Base or Stellar.
+- **Native coins.** Choose ETH, BNB, POL, SOL or BTC over Lightning when offered
+  in your quote.
 - **Scriptable.** OpenRouter's crypto credits API (`POST /api/v1/credits/coinbase`)
   now returns `410 Gone`, so top-ups can no longer be automated there. Once you
   have the payment link, paying it is one command an agent or a cron job can
