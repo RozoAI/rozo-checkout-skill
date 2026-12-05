@@ -2,13 +2,7 @@
 
 [English](../README.md) | [简体中文](README.zh.md) | [日本語](README.ja.md) | **Español**
 
-Pagar un **enlace de pago de Coinbase (Payment Link) de OpenRouter** con una
-moneda que ese enlace no puede aceptar directamente: BTC por Lightning,
-USDT/USDC en Solana, BNB Chain, Ethereum, Polygon, Arbitrum, Base o Stellar, o
-una moneda nativa: ETH en Ethereum, Base o Arbitrum, BNB, SOL o POL. Un enlace de
-pago de Coinbase solo acepta USDC en Base; esto enruta la moneda que realmente
-se posee a través de un puente, y una billetera fondeadora liquida la factura en
-nombre del usuario. Sin cuenta, sin clave de API, sin navegador.
+Recarga OpenRouter con USDC, USDT, ETH, BNB, POL, SOL o BTC a través de Lightning. Consulta la cotización con la CLI o la skill de ROZO Checkout y paga desde tu billetera o exchange.
 
 ```bash
 node scripts/dist/cli.js pay <coinbase-link>

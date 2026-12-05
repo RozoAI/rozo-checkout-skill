@@ -2,12 +2,7 @@
 
 [English](../README.md) | [简体中文](README.zh.md) | **日本語** | [Español](README.es.md)
 
-**OpenRouter の Coinbase 決済リンク (Payment Link)** を、そのリンクが直接受け取れない
-通貨で支払います：Lightning 経由の BTC、Solana、BNB Chain、Ethereum、
-Polygon、Arbitrum、Base、Stellar 上の USDT/USDC、またはネイティブコイン（Ethereum・Base・Arbitrum の ETH、BNB、SOL、POL）です。Coinbase の決済リンクは Base 上の USDC しか
-受け付けません。本ツールは、あなたが実際に保有している通貨をブリッジ経由で中継し、
-資金提供ウォレット (funder wallet) があなたに代わってインボイスを決済します。
-アカウントも API キーもブラウザーも不要です。
+USDC、USDT、ETH、BNB、POL、SOL、または Lightning 経由の BTC で OpenRouter にチャージできます。ROZO Checkout CLI またはエージェントスキルで見積もりを確認し、ウォレットや取引所から支払います。
 
 ```bash
 node scripts/dist/cli.js pay <coinbase-link>
