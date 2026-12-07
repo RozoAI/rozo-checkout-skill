@@ -451,6 +451,36 @@ keypair or an encrypted keystore, and supports EVM chains and Solana only —
 Stellar and Lightning are Mode A only.
 </details>
 
+## Gift cards (beta, by invitation)
+
+Not publicly available yet: only invited buyers can use it, and until the
+service is switched on the commands answer `GIFT_NOT_AVAILABLE`. Which cards
+are offered, whether they are in stock and what they cost come from the service
+for each order.
+
+```bash
+npx @rozoai/checkout gift login            # paste the gb_live_… credential from the gift web page (hidden input)
+npx @rozoai/checkout gift search --query netflix --country US
+npx @rozoai/checkout gift product netflix-usa
+npx @rozoai/checkout gift quote --product netflix-usa --package 'netflix-usa<&>30' --chain 8453 --token USDC
+npx @rozoai/checkout gift buy --quote <quote_id>
+npx @rozoai/checkout gift status <order_id>
+```
+
+- Review the quote (face value, supplier amount, service fee, total, payment
+  asset and network, expiry) and confirm it before buying. An indicative quote
+  cannot be ordered.
+- `gift buy` creates the order and prints the exact payment instruction. It
+  never sends funds: you pay from your own wallet. Rerunning it after an error
+  reuses the saved idempotency key and returns the same order.
+- When the card is ready, `gift status` shows the claim page. Only the original
+  buyer can claim the code there, privately in the browser with their Passkey.
+  The CLI never shows, stores or fetches card codes.
+- The credential is read from stdin, a hidden prompt or `--token-file`, never
+  from the command line, and is stored at
+  `~/.rozo-checkout/gift-buyer-credential` (mode 0600). `ROZO_GIFT_BUYER_TOKEN`
+  overrides it.
+
 ## Bulk and automated use
 
 Buying credits regularly, reselling them, or building an agent that tops up

@@ -16,3 +16,9 @@ metadata:
 This is a name alias only. Load **`rozo-checkout`** — its `SKILL.md` sits one
 directory up, at the repository root — and follow it exactly. There are no
 separate instructions, scripts or behaviours here.
+
+Gift cards (beta, by invitation, not publicly available): the `gift` commands
+and their rules are in the "Gift cards" section of that same `SKILL.md`. Prices
+and availability come from the service per order, the user confirms the quote
+before buying, and the code is claimed privately by the original buyer in the
+browser.

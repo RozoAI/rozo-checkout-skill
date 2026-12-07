@@ -69,6 +69,29 @@ Expiry = the invoice expiry only; refuse to show/send under 2 min. 409 DUPLICATE
 the existing rozoPaymentId: resume it. Settled = payment_payout_completed (or completed with a
 payout tx hash). 503 BITREFILL_NOT_CONFIGURED / RETRY_LATER: nothing created, retry later.
 
+## Gift cards (beta, by invitation)
+
+Not publicly available: invited buyers only, and every gift command answers
+GIFT_NOT_AVAILABLE until the service is switched on. Products, availability and
+prices come from the service per order.
+
+  node scripts/dist/cli.js gift login                  (credential gb_live_… from stdin, hidden prompt or --token-file; never argv)
+  node scripts/dist/cli.js gift search --query netflix --country US
+  node scripts/dist/cli.js gift product netflix-usa
+  node scripts/dist/cli.js gift quote --product netflix-usa --package 'netflix-usa<&>30' --chain 8453 --token USDC
+  node scripts/dist/cli.js gift buy --quote <quote_id>
+  node scripts/dist/cli.js gift status <order_id>      (or: gift orders, gift whoami, gift logout)
+
+HTTP (https://apiserver.mpprouter.dev, Authorization: Bearer gb_live_…): GET /v1/catalog,
+GET /v1/catalog/{product_id}, POST /v1/quotes, POST /v1/orders (Idempotency-Key required),
+GET /v1/orders, GET /v1/orders/{order_id}. Show the quote (face, supplier, fee, total, asset,
+network, expiry) and get the user's yes before buying; status "indicative" can never be ordered.
+buy creates the order and prints next_action.payment exactly; it sends nothing. The key is saved
+per quote before sending and reused on retry, so a lost answer returns the same order. When
+next_action.type is open_owner_claim_page, give the user the URL: only the original buyer claims
+there, with their Passkey. The CLI never fetches, prints or stores card codes. --json prints
+{success, command, data} with the service fields unchanged.
+
 ## Local wallet setup for --send (not needed for the default keyless path)
 
 .env keys (only ROZO_CHECKOUT_* are read; real env wins; chmod 600; gitignore):
