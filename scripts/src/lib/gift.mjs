@@ -30,10 +30,13 @@ import { SkillError, redact } from './output.mjs';
 import { stateRoot, writeAtomic } from './state.mjs';
 import { USER_AGENT, parseRetryAfter, MAX_RETRIES, MAX_TOTAL_WAIT_MS } from './http.mjs';
 import { ATTRIBUTION_CLIENT } from './api.mjs';
+import { CliError } from './cli-args.mjs';
 
+/**
+ * The only origin gift requests (and the buyer credential) ever go to. There
+ * is deliberately no override: tests replace fetch instead.
+ */
 export const GIFT_ORIGIN = 'https://apiserver.mpprouter.dev';
-/** Test-only override. Accepted only for a loopback host. */
-export const GIFT_BASE_ENV = 'ROZO_GIFT_API_BASE';
 export const GIFT_TOKEN_ENV = 'ROZO_GIFT_BUYER_TOKEN';
 
 export const GIFT_CREDENTIAL_RE = /^gb_live_[A-Za-z0-9_-]{43}$/;
@@ -47,64 +50,38 @@ export const QUERY_MAX = 64;
 
 const API_TIMEOUT_MS = 20_000;
 const FALLBACK_BACKOFF_MS = [2_000, 4_000, 8_000];
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost']);
 const UPSTREAM_CODE_RE = /^[A-Z][A-Z0-9_]{1,63}$/;
 
 /**
- * Keys that would carry card material. The order endpoints never return them;
- * if a response ever did, they are dropped before anything is printed or
- * stored, so a card code can only ever appear on the owner claim page.
+ * Keys that carry card material, removed at any depth. The order endpoints
+ * never return them; if a response (success or error) ever did, they are
+ * dropped before anything is printed or stored, so a card code can only ever
+ * appear on the owner claim page.
  */
-export const CARD_MATERIAL_KEYS = new Set([
-  'code',
+export const CARD_SECRET_KEYS = new Set([
   'pin',
   'card_code',
   'cardCode',
+  'claim_code',
   'redemption_code',
   'redemptionCode',
   'redeem_code',
-  'claim_code',
   'voucher_code',
-  'serial',
   'ack_token',
   'secret',
 ]);
+/** Whole objects that only ever hold delivered card material. */
+const CARD_CONTAINER_KEYS = new Set(['delivery']);
+/** A plain `code` under these keys is card material. */
+const CODE_PARENT_KEYS = new Set(['delivery', 'claim']);
 
 // ---------------------------------------------------------------------------
-// Base URL
+// Origin
 // ---------------------------------------------------------------------------
 
-/**
- * The API origin. Only the trusted https origin, or (for tests) a plain
- * http/https loopback origin. Anything else is refused before the credential
- * is read.
- */
-export function giftBase(env = process.env) {
-  const override = env[GIFT_BASE_ENV];
-  if (override === undefined || override === '') return GIFT_ORIGIN;
-  let u = null;
-  try {
-    u = new URL(String(override));
-  } catch {
-    u = null;
-  }
-  const ok =
-    u &&
-    !u.username &&
-    !u.password &&
-    !u.search &&
-    !u.hash &&
-    (u.pathname === '/' || u.pathname === '') &&
-    (u.protocol === 'http:' || u.protocol === 'https:') &&
-    LOOPBACK_HOSTS.has(u.hostname);
-  if (!ok) {
-    throw new SkillError(
-      'GIFT_BASE_UNTRUSTED',
-      `${GIFT_BASE_ENV} is for local tests only and must be http://127.0.0.1:<port> or http://localhost:<port>. ` +
-        `Gift requests go only to ${GIFT_ORIGIN}. Nothing was read or sent.`,
-    );
-  }
-  return u.origin;
+/** The API origin: always the constant trusted origin. */
+export function giftBase() {
+  return GIFT_ORIGIN;
 }
 
 // ---------------------------------------------------------------------------
@@ -284,7 +261,12 @@ export function readOrderKeyRecord(quoteId) {
   return rec && GIFT_IDEMPOTENCY_KEY_RE.test(rec.idempotencyKey || '') ? rec : null;
 }
 
-/** Create the record only if none exists (temp file + link). Returns the winner. */
+/**
+ * Create the record only if none exists: written to a private temp file,
+ * then linked to its final name (exclusive, fails with EEXIST, never
+ * replaces), then read back. Concurrent runs for one quote all end up with
+ * the key that was linked first.
+ */
 function claimOrderKeyRecord(quoteId, record) {
   const file = recordFile('order-keys', quoteId);
   const dir = path.dirname(file);
@@ -299,8 +281,13 @@ function claimOrderKeyRecord(quoteId, record) {
   }
   try {
     fs.linkSync(tmp, file);
-    return { record, won: true };
+    const back = readOrderKeyRecord(quoteId);
+    if (!back || back.idempotencyKey !== record.idempotencyKey) {
+      throw new SkillError('STATE_UNREADABLE', `Could not read back ${file}; nothing was sent.`);
+    }
+    return { record: back, won: true };
   } catch (err) {
+    if (err instanceof SkillError) throw err;
     if (err?.code !== 'EEXIST') throw err;
     const existing = readOrderKeyRecord(quoteId);
     if (existing) return { record: existing, won: false };
@@ -317,27 +304,27 @@ function claimOrderKeyRecord(quoteId, record) {
 /**
  * The Idempotency-Key for an order on this quote, persisted BEFORE the
  * request goes out so a lost response is retried with the same key and can
- * never create a second order. An explicit key wins and is saved.
+ * never create a second order. A recorded key is never overwritten: an
+ * explicit key that differs from it is refused (IDEMPOTENCY_KEY_MISMATCH).
  */
 export function resolveOrderKey({ quoteId, explicit }) {
+  const mismatch = (recorded) =>
+    new CliError(
+      'IDEMPOTENCY_KEY_MISMATCH',
+      `Idempotency key ${recorded} is already recorded for quote ${quoteId}. Rerun without --idempotency-key, ` +
+        `or with --idempotency-key ${recorded}. Nothing was sent.`,
+    );
   const saved = readOrderKeyRecord(quoteId);
-  if (explicit) {
-    if (!saved || saved.idempotencyKey !== explicit) {
-      writeAtomic(recordFile('order-keys', quoteId), {
-        ...(saved || {}),
-        quote_id: quoteId,
-        idempotencyKey: explicit,
-        createdAt: saved?.createdAt ?? new Date().toISOString(),
-      });
-    }
-    return { key: explicit, reused: Boolean(saved && saved.idempotencyKey === explicit) };
+  if (saved) {
+    if (explicit && explicit !== saved.idempotencyKey) throw mismatch(saved.idempotencyKey);
+    return { key: saved.idempotencyKey, reused: true };
   }
-  if (saved) return { key: saved.idempotencyKey, reused: true };
   const { record, won } = claimOrderKeyRecord(quoteId, {
     quote_id: quoteId,
-    idempotencyKey: crypto.randomUUID(),
+    idempotencyKey: explicit || crypto.randomUUID(),
     createdAt: new Date().toISOString(),
   });
+  if (explicit && record.idempotencyKey !== explicit) throw mismatch(record.idempotencyKey);
   return { key: record.idempotencyKey, reused: !won };
 }
 
@@ -364,25 +351,42 @@ export function scrubCredential(value) {
   return value;
 }
 
-/** Drop card material keys at any depth. Returns { value, dropped }. */
+/**
+ * Drop card material at any depth. Returns { value, dropped }.
+ *
+ *   - CARD_SECRET_KEYS (pin, card_code, claim_code, redemption_code,
+ *     ack_token, secret, ...) and any `delivery` object: always removed.
+ *   - a key named `code`: removed only when its object also holds a secret
+ *     key, or when it sits under a `delivery` or `claim` key. A `code` in an
+ *     `error` object, a product code or a currency code is left alone.
+ */
 export function stripCardMaterial(value) {
   let dropped = 0;
-  const walk = (v) => {
-    if (Array.isArray(v)) return v.map(walk);
+  const walk = (v, ctx) => {
+    if (Array.isArray(v)) return v.map((x) => walk(x, ctx));
     if (v && typeof v === 'object') {
+      const keys = Object.keys(v);
+      const hasSecretSibling = keys.some((k) => CARD_SECRET_KEYS.has(k));
       const out = {};
-      for (const [k, inner] of Object.entries(v)) {
-        if (CARD_MATERIAL_KEYS.has(k)) {
+      for (const k of keys) {
+        if (CARD_SECRET_KEYS.has(k) || CARD_CONTAINER_KEYS.has(k)) {
           dropped += 1;
           continue;
         }
-        out[k] = walk(inner);
+        if (k === 'code' && !ctx.inError && (hasSecretSibling || ctx.underClaim)) {
+          dropped += 1;
+          continue;
+        }
+        out[k] = walk(v[k], {
+          inError: ctx.inError || k === 'error',
+          underClaim: ctx.underClaim || CODE_PARENT_KEYS.has(k),
+        });
       }
       return out;
     }
     return v;
   };
-  return { value: walk(value), dropped };
+  return { value: walk(value, { inError: false, underClaim: false }), dropped };
 }
 
 /** What a server body may become before it is shown: same fields, minus secrets. */
@@ -422,9 +426,9 @@ const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function giftApi(
   method,
   apiPath,
-  { query, body, credential, idempotencyKey, fetchImpl = globalThis.fetch, sleep = defaultSleep, env = process.env } = {},
+  { query, body, credential, idempotencyKey, fetchImpl = globalThis.fetch, sleep = defaultSleep } = {},
 ) {
-  const base = giftBase(env);
+  const base = giftBase();
   const qs = query ? new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString() : '';
   const url = `${base}${apiPath}${qs ? `?${qs}` : ''}`;
   const headers = {
@@ -484,6 +488,34 @@ export async function giftApi(
   }
 }
 
+/**
+ * Server fields an error may show. The body first goes through the same
+ * card and credential filter as a success body; anything not listed here is
+ * dropped (`error` itself becomes the error code).
+ */
+export const ERROR_FIELD_ALLOWLIST = ['reason', 'fields', 'allowed', 'retry_after', 'case_reason', 'order_id', 'quote_id', 'message'];
+const ERROR_STRING_MAX = 500;
+
+export function errorFields(json) {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return {};
+  const clean = safeBody(json);
+  const out = {};
+  for (const k of ERROR_FIELD_ALLOWLIST) {
+    const v = clean[k];
+    if (v === undefined || v === null) continue;
+    if (k === 'fields') {
+      if (Array.isArray(v)) out.fields = v.filter((f) => typeof f === 'string').map((f) => f.slice(0, 100)).slice(0, 20);
+    } else if (k === 'allowed') {
+      if (typeof v === 'object' && !Array.isArray(v)) out.allowed = v;
+    } else if (typeof v === 'string') {
+      out[k] = v.slice(0, ERROR_STRING_MAX);
+    } else if (typeof v === 'number' && Number.isFinite(v)) {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
 /** Map a non-OK answer to a stable coded error. */
 export function giftError(status, json, { retryAfterMs = null, retries = 0 } = {}) {
   const raw = typeof json?.error === 'string' ? json.error : typeof json?.error?.code === 'string' ? json.error.code : null;
@@ -493,10 +525,7 @@ export function giftError(status, json, { retryAfterMs = null, retries = 0 } = {
   else if (known) code = raw;
   else if (status === 429) code = 'RATE_LIMITED';
   else code = `HTTP_${status}`;
-  const details = { httpStatus: status };
-  if (typeof json?.reason === 'string' && UPSTREAM_CODE_RE.test(json.reason.toUpperCase())) details.reason = json.reason;
-  if (Array.isArray(json?.fields)) details.fields = json.fields.filter((f) => typeof f === 'string').slice(0, 20);
-  if (json?.allowed && typeof json.allowed === 'object' && !Array.isArray(json.allowed)) details.allowed = scrubCredential(json.allowed);
+  const details = { httpStatus: status, ...errorFields(json) };
   if (retryAfterMs !== null) details.retryAfterSeconds = Math.ceil(retryAfterMs / 1000);
   if (retries) details.retries = retries;
   return new SkillError(code, GIFT_ERROR_MESSAGES[code] || `The gift service returned HTTP ${status}.`, details);

@@ -61543,7 +61543,6 @@ import path9 from "node:path";
 import os7 from "node:os";
 import crypto10 from "node:crypto";
 var GIFT_ORIGIN = "https://apiserver.mpprouter.dev";
-var GIFT_BASE_ENV = "ROZO_GIFT_API_BASE";
 var GIFT_TOKEN_ENV = "ROZO_GIFT_BUYER_TOKEN";
 var GIFT_CREDENTIAL_RE = /^gb_live_[A-Za-z0-9_-]{43}$/;
 var GIFT_IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9_-]{8,128}$/;
@@ -61554,39 +61553,23 @@ var COUNTRY_RE = /^[A-Z]{2}$/;
 var QUERY_MAX = 64;
 var API_TIMEOUT_MS3 = 2e4;
 var FALLBACK_BACKOFF_MS2 = [2e3, 4e3, 8e3];
-var LOOPBACK_HOSTS2 = /* @__PURE__ */ new Set(["127.0.0.1", "localhost"]);
 var UPSTREAM_CODE_RE2 = /^[A-Z][A-Z0-9_]{1,63}$/;
-var CARD_MATERIAL_KEYS = /* @__PURE__ */ new Set([
-  "code",
+var CARD_SECRET_KEYS = /* @__PURE__ */ new Set([
   "pin",
   "card_code",
   "cardCode",
+  "claim_code",
   "redemption_code",
   "redemptionCode",
   "redeem_code",
-  "claim_code",
   "voucher_code",
-  "serial",
   "ack_token",
   "secret"
 ]);
-function giftBase(env = process.env) {
-  const override = env[GIFT_BASE_ENV];
-  if (override === void 0 || override === "") return GIFT_ORIGIN;
-  let u = null;
-  try {
-    u = new URL(String(override));
-  } catch {
-    u = null;
-  }
-  const ok = u && !u.username && !u.password && !u.search && !u.hash && (u.pathname === "/" || u.pathname === "") && (u.protocol === "http:" || u.protocol === "https:") && LOOPBACK_HOSTS2.has(u.hostname);
-  if (!ok) {
-    throw new SkillError(
-      "GIFT_BASE_UNTRUSTED",
-      `${GIFT_BASE_ENV} is for local tests only and must be http://127.0.0.1:<port> or http://localhost:<port>. Gift requests go only to ${GIFT_ORIGIN}. Nothing was read or sent.`
-    );
-  }
-  return u.origin;
+var CARD_CONTAINER_KEYS = /* @__PURE__ */ new Set(["delivery"]);
+var CODE_PARENT_KEYS = /* @__PURE__ */ new Set(["delivery", "claim"]);
+function giftBase() {
+  return GIFT_ORIGIN;
 }
 function privateDir() {
   return process.env.ROZO_CHECKOUT_STATE_DIR ? path9.dirname(stateRoot()) : path9.join(os7.homedir(), ".rozo-checkout");
@@ -61747,8 +61730,13 @@ function claimOrderKeyRecord(quoteId, record) {
   }
   try {
     fs9.linkSync(tmp, file);
-    return { record, won: true };
+    const back = readOrderKeyRecord(quoteId);
+    if (!back || back.idempotencyKey !== record.idempotencyKey) {
+      throw new SkillError("STATE_UNREADABLE", `Could not read back ${file}; nothing was sent.`);
+    }
+    return { record: back, won: true };
   } catch (err) {
+    if (err instanceof SkillError) throw err;
     if (err?.code !== "EEXIST") throw err;
     const existing = readOrderKeyRecord(quoteId);
     if (existing) return { record: existing, won: false };
@@ -61761,24 +61749,21 @@ function claimOrderKeyRecord(quoteId, record) {
   }
 }
 function resolveOrderKey({ quoteId, explicit }) {
+  const mismatch = (recorded) => new CliError(
+    "IDEMPOTENCY_KEY_MISMATCH",
+    `Idempotency key ${recorded} is already recorded for quote ${quoteId}. Rerun without --idempotency-key, or with --idempotency-key ${recorded}. Nothing was sent.`
+  );
   const saved = readOrderKeyRecord(quoteId);
-  if (explicit) {
-    if (!saved || saved.idempotencyKey !== explicit) {
-      writeAtomic(recordFile("order-keys", quoteId), {
-        ...saved || {},
-        quote_id: quoteId,
-        idempotencyKey: explicit,
-        createdAt: saved?.createdAt ?? (/* @__PURE__ */ new Date()).toISOString()
-      });
-    }
-    return { key: explicit, reused: Boolean(saved && saved.idempotencyKey === explicit) };
+  if (saved) {
+    if (explicit && explicit !== saved.idempotencyKey) throw mismatch(saved.idempotencyKey);
+    return { key: saved.idempotencyKey, reused: true };
   }
-  if (saved) return { key: saved.idempotencyKey, reused: true };
   const { record, won } = claimOrderKeyRecord(quoteId, {
     quote_id: quoteId,
-    idempotencyKey: crypto10.randomUUID(),
+    idempotencyKey: explicit || crypto10.randomUUID(),
     createdAt: (/* @__PURE__ */ new Date()).toISOString()
   });
+  if (explicit && record.idempotencyKey !== explicit) throw mismatch(record.idempotencyKey);
   return { key: record.idempotencyKey, reused: !won };
 }
 function noteOrderForQuote(quoteId, orderId) {
@@ -61799,22 +61784,31 @@ function scrubCredential(value) {
 }
 function stripCardMaterial(value) {
   let dropped = 0;
-  const walk3 = (v) => {
-    if (Array.isArray(v)) return v.map(walk3);
+  const walk3 = (v, ctx) => {
+    if (Array.isArray(v)) return v.map((x) => walk3(x, ctx));
     if (v && typeof v === "object") {
+      const keys = Object.keys(v);
+      const hasSecretSibling = keys.some((k) => CARD_SECRET_KEYS.has(k));
       const out3 = {};
-      for (const [k, inner] of Object.entries(v)) {
-        if (CARD_MATERIAL_KEYS.has(k)) {
+      for (const k of keys) {
+        if (CARD_SECRET_KEYS.has(k) || CARD_CONTAINER_KEYS.has(k)) {
           dropped += 1;
           continue;
         }
-        out3[k] = walk3(inner);
+        if (k === "code" && !ctx.inError && (hasSecretSibling || ctx.underClaim)) {
+          dropped += 1;
+          continue;
+        }
+        out3[k] = walk3(v[k], {
+          inError: ctx.inError || k === "error",
+          underClaim: ctx.underClaim || CODE_PARENT_KEYS.has(k)
+        });
       }
       return out3;
     }
     return v;
   };
-  return { value: walk3(value), dropped };
+  return { value: walk3(value, { inError: false, underClaim: false }), dropped };
 }
 function safeBody(body) {
   return stripCardMaterial(scrubCredential(body)).value;
@@ -61833,8 +61827,8 @@ var GIFT_ERROR_MESSAGES = {
   GIFT_NOT_AVAILABLE: "Gift card purchases are not available yet (beta, by invitation). Nothing was created or paid."
 };
 var defaultSleep3 = (ms) => new Promise((r) => setTimeout(r, ms));
-async function giftApi(method, apiPath, { query, body, credential, idempotencyKey, fetchImpl = globalThis.fetch, sleep: sleep2 = defaultSleep3, env = process.env } = {}) {
-  const base = giftBase(env);
+async function giftApi(method, apiPath, { query, body, credential, idempotencyKey, fetchImpl = globalThis.fetch, sleep: sleep2 = defaultSleep3 } = {}) {
+  const base = giftBase();
   const qs = query ? new URLSearchParams(Object.entries(query).filter(([, v]) => v !== void 0 && v !== null && v !== "")).toString() : "";
   const url = `${base}${apiPath}${qs ? `?${qs}` : ""}`;
   const headers = {
@@ -61891,6 +61885,27 @@ async function giftApi(method, apiPath, { query, body, credential, idempotencyKe
     throw giftError(res.status, json, { retryAfterMs: hintMs, retries });
   }
 }
+var ERROR_FIELD_ALLOWLIST = ["reason", "fields", "allowed", "retry_after", "case_reason", "order_id", "quote_id", "message"];
+var ERROR_STRING_MAX = 500;
+function errorFields(json) {
+  if (!json || typeof json !== "object" || Array.isArray(json)) return {};
+  const clean2 = safeBody(json);
+  const out3 = {};
+  for (const k of ERROR_FIELD_ALLOWLIST) {
+    const v = clean2[k];
+    if (v === void 0 || v === null) continue;
+    if (k === "fields") {
+      if (Array.isArray(v)) out3.fields = v.filter((f) => typeof f === "string").map((f) => f.slice(0, 100)).slice(0, 20);
+    } else if (k === "allowed") {
+      if (typeof v === "object" && !Array.isArray(v)) out3.allowed = v;
+    } else if (typeof v === "string") {
+      out3[k] = v.slice(0, ERROR_STRING_MAX);
+    } else if (typeof v === "number" && Number.isFinite(v)) {
+      out3[k] = v;
+    }
+  }
+  return out3;
+}
 function giftError(status, json, { retryAfterMs = null, retries = 0 } = {}) {
   const raw = typeof json?.error === "string" ? json.error : typeof json?.error?.code === "string" ? json.error.code : null;
   const known = raw !== null && UPSTREAM_CODE_RE2.test(raw);
@@ -61899,10 +61914,7 @@ function giftError(status, json, { retryAfterMs = null, retries = 0 } = {}) {
   else if (known) code = raw;
   else if (status === 429) code = "RATE_LIMITED";
   else code = `HTTP_${status}`;
-  const details = { httpStatus: status };
-  if (typeof json?.reason === "string" && UPSTREAM_CODE_RE2.test(json.reason.toUpperCase())) details.reason = json.reason;
-  if (Array.isArray(json?.fields)) details.fields = json.fields.filter((f) => typeof f === "string").slice(0, 20);
-  if (json?.allowed && typeof json.allowed === "object" && !Array.isArray(json.allowed)) details.allowed = scrubCredential(json.allowed);
+  const details = { httpStatus: status, ...errorFields(json) };
   if (retryAfterMs !== null) details.retryAfterSeconds = Math.ceil(retryAfterMs / 1e3);
   if (retries) details.retries = retries;
   return new SkillError(code, GIFT_ERROR_MESSAGES[code] || `The gift service returned HTTP ${status}.`, details);
@@ -62092,7 +62104,9 @@ function printFailure(payload) {
   out(`${red("\u2717")} ${bold(e.code || "ERROR")}`);
   if (e.message) out(`  ${e.message}`);
   const d = e.details || {};
+  if (d.message) out(`  service: ${d.message}`);
   if (d.reason) out(`  reason: ${d.reason}`);
+  if (d.case_reason) out(`  case: ${d.case_reason}`);
   if (d.fields?.length) out(`  fields: ${d.fields.join(", ")}`);
   if (d.allowed) {
     for (const [k, v] of Object.entries(d.allowed)) {
@@ -62320,7 +62334,6 @@ var commands = {
     return { data };
   },
   async login(opts) {
-    giftBase();
     const credential = validateGiftCredential(await readTokenInput(opts));
     const { json } = await giftApi("GET", "/v1/orders", { credential });
     const storedAt = saveGiftCredential(credential);

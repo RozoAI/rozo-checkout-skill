@@ -24,6 +24,8 @@ const PRELOAD = fixturePath('gift-fetch-preload.mjs');
 
 const TOKEN = `gb_live_${'Q1w2E3r4T5y6U7i8O9p0A1s2D3f4G5h6J7k8L9z0X1c'}`; // 43 chars after the prefix
 const TOKEN_TAIL = TOKEN.slice(8); // the secret part, never to appear in output
+/** Variables an attacker might set to redirect gift requests. None may have any effect. */
+const OVERRIDE_VARS = ['ROZO_GIFT_API_BASE', 'ROZO_GIFT_BASE', 'ROZO_GIFT_ORIGIN', 'ROZO_CHECKOUT_MPP_BASE', 'ROZO_CHECKOUT_AC_BASE', 'ROZO_CHECKOUT_X402_BASE', 'ROZO_CHECKOUT_INTENTS_BASE'];
 const BRANDS = {
   netflix: readFixture('gift-netflix-usa.json'),
   steam: readFixture('gift-steam-usa.json'),
@@ -119,12 +121,16 @@ test('unit: the fixture credential has the server shape; redact masks it everywh
   assert.equal(redact(`token ${TOKEN}`).includes(TOKEN_TAIL), false);
 });
 
-test('unit: only the trusted origin, or a loopback origin for tests', () => {
-  assert.equal(giftBase({}), 'https://apiserver.mpprouter.dev');
-  assert.equal(giftBase({ ROZO_GIFT_API_BASE: 'http://127.0.0.1:8787' }), 'http://127.0.0.1:8787');
-  assert.equal(giftBase({ ROZO_GIFT_API_BASE: 'http://localhost:9' }), 'http://localhost:9');
-  for (const bad of ['https://evil.example', 'https://apiserver.mpprouter.dev.evil.example', 'http://127.0.0.1.evil.example', 'http://user:pw@127.0.0.1:1', 'http://127.0.0.1:1/x', 'ftp://127.0.0.1']) {
-    assert.throws(() => giftBase({ ROZO_GIFT_API_BASE: bad }), { code: 'GIFT_BASE_UNTRUSTED' }, bad);
+test('unit: the origin is a constant; no environment variable can change it', () => {
+  const saved = { ...process.env };
+  try {
+    for (const k of OVERRIDE_VARS) process.env[k] = 'http://127.0.0.1:1';
+    assert.equal(giftBase(), 'https://apiserver.mpprouter.dev');
+  } finally {
+    for (const k of OVERRIDE_VARS) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
   }
 });
 
@@ -146,11 +152,46 @@ test('unit: server bodies pass through unchanged except card material and creden
     assert.deepEqual(safeBody(b.product), b.product);
     assert.deepEqual(safeBody(b.quotePayable), b.quotePayable);
   }
-  const tainted = { ...BRANDS.netflix.orders.ready_to_claim, code: 'NFLX-SECRET-CODE', delivery: { pin: '9999', note: TOKEN } };
+  const tainted = { ...BRANDS.netflix.orders.ready_to_claim, note: TOKEN, delivery: { code: 'NFLX-SECRET-CODE', pin: '9999' } };
   const clean = safeBody(tainted);
-  assert.equal('code' in clean, false);
-  assert.equal('pin' in clean.delivery, false);
+  assert.equal('delivery' in clean, false, 'any delivery object is removed');
   assert.equal(JSON.stringify(clean).includes(TOKEN_TAIL), false);
+});
+
+test('unit: the card filter removes secrets but keeps error codes, product codes and currency codes', () => {
+  assert.deepEqual(safeBody({ error: { code: 'X', message: 'm' } }), { error: { code: 'X', message: 'm' } });
+  assert.deepEqual(safeBody({ code: 'X' }), { code: 'X' });
+  assert.deepEqual(safeBody({ product: { code: 'STEAM_US', currency: { code: 'USD' } } }), { product: { code: 'STEAM_US', currency: { code: 'USD' } } });
+  assert.deepEqual(safeBody({ items: [{ code: 'ABCD', pin: '1' }, { code: 'STEAM_US' }] }), { items: [{}, { code: 'STEAM_US' }] });
+  assert.deepEqual(safeBody({ card: { code: 'ABCD', pin: '1', brand: 'Steam' } }), { card: { brand: 'Steam' } });
+  assert.deepEqual(safeBody({ claim: { code: 'ABCD', expires_at: 't' } }), { claim: { expires_at: 't' } });
+  assert.deepEqual(safeBody({ claim: { inner: { code: 'ABCD' } } }), { claim: { inner: {} } });
+  assert.deepEqual(safeBody({ deep: [{ delivery: { code: 'A' } }] }), { deep: [{}] });
+  for (const k of ['pin', 'card_code', 'claim_code', 'redemption_code', 'ack_token', 'secret']) {
+    assert.deepEqual(safeBody({ a: { b: { [k]: 'S', keep: 1 } } }), { a: { b: { keep: 1 } } }, k);
+  }
+  // Inside an error object `code` stays, but real secrets still go.
+  assert.deepEqual(safeBody({ error: { code: 'X', pin: '1' } }), { error: { code: 'X' } });
+});
+
+test('unit: error details keep only allowlisted, filtered server fields', () => {
+  const e = giftError(422, {
+    error: 'INPUT_REQUIRED',
+    fields: ['package_id'],
+    allowed: { pin: '123456', redemption_code: 'ABCD-EFGH', package_id: ['steam-usa<&>20'] },
+    message: 'pick a package',
+    debug: 'internal trace',
+    code: 'SECRET-CODE',
+    pin: '999999',
+    order_id: '858bf78f-f8c3-4d0c-88bd-3e63dda8a569',
+  });
+  assert.deepEqual(e.details, {
+    httpStatus: 422,
+    fields: ['package_id'],
+    allowed: { package_id: ['steam-usa<&>20'] },
+    order_id: '858bf78f-f8c3-4d0c-88bd-3e63dda8a569',
+    message: 'pick a package',
+  });
 });
 
 test('unit: argument parsing', () => {
@@ -261,19 +302,9 @@ test('quote, buy, status and orders without a credential stop locally with UNAUT
 // Origin
 // ---------------------------------------------------------------------------
 
-test('a non-trusted origin is refused before the credential is read or anything is sent', async () => {
-  const box = loggedIn({ 'GET /v1/orders': [ok({ orders: [] })] });
-  for (const base of ['https://evil.example', 'http://10.0.0.1:8080']) {
-    for (const args of [['orders'], ['search'], ['login']]) {
-      const r = await runGift([...args, '--json'], { box, env: { ROZO_GIFT_API_BASE: base }, input: TOKEN });
-      assert.equal(r.code, 1, `${base} ${args[0]}`);
-      assert.equal(r.json.error.code, 'GIFT_BASE_UNTRUSTED');
-    }
-  }
-  assert.equal(calls(box).length, 0);
-});
-
-test('the loopback override reaches a local server (tests only), with the bearer', async () => {
+test('ROZO_GIFT_API_BASE and similar variables have no effect: every request goes to the constant origin', async () => {
+  // A local listener an attacker could have started. It must never be reached,
+  // neither with the stored credential nor during login.
   const seen = [];
   const server = http.createServer((req, res) => {
     seen.push({ url: req.url, auth: req.headers.authorization });
@@ -282,10 +313,28 @@ test('the loopback override reaches a local server (tests only), with the bearer
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   try {
-    const box = loggedIn({});
-    const r = await runGift(['orders', '--json'], { box, preload: false, env: { ROZO_GIFT_API_BASE: `http://127.0.0.1:${server.address().port}` } });
-    assert.equal(r.code, 0, r.stdout);
-    assert.deepEqual(seen, [{ url: '/v1/orders', auth: `Bearer ${TOKEN}` }]);
+    const local = `http://127.0.0.1:${server.address().port}`;
+    const b = BRANDS.netflix;
+    for (const value of [local, 'http://localhost:1', 'https://evil.example']) {
+      const env = Object.fromEntries(OVERRIDE_VARS.map((k) => [k, value]));
+      const box = sandbox();
+      setRoutes(box, {
+        'GET /v1/orders': [ok({ orders: [] })],
+        'GET /v1/catalog': [ok({ items: [b.catalogItem] })],
+        'POST /v1/quotes': [ok(b.quotePayable)],
+        'POST /v1/orders': [ok(b.orders.awaiting_funds, 201)],
+      });
+      const login = await runGift(['login', '--json'], { box, env, input: TOKEN });
+      assert.equal(login.code, 0, login.stdout);
+      for (const args of [['orders'], ['search'], ['quote', '--product', 'netflix-usa', '--package', 'netflix-usa<&>30', '--chain', '8453', '--token', 'USDC'], ['buy', '--quote', b.quotePayable.quote_id]]) {
+        const r = await runGift([...args, '--json'], { box, env });
+        assert.equal(r.code, 0, `${value} ${args[0]}: ${r.stdout}`);
+      }
+      const urls = calls(box).map((c) => c.url);
+      assert.equal(urls.length, 5);
+      for (const u of urls) assert.ok(u.startsWith('https://apiserver.mpprouter.dev/v1/'), u);
+    }
+    assert.deepEqual(seen, [], 'the local listener never received a request');
   } finally {
     server.close();
   }
@@ -624,4 +673,97 @@ test('gift --help documents the commands; there is no reveal command', async () 
   const reveal = await runGift(['reveal', BRANDS.netflix.orders.ready_to_claim.order_id, '--json'], { box });
   assert.equal(reveal.code, 2);
   assert.equal(calls(box).length, 0);
+});
+
+// ---------------------------------------------------------------------------
+// Review fixes: error bodies, recorded idempotency keys
+// ---------------------------------------------------------------------------
+
+test('card secrets in an error body never reach human or --json output; only allowlisted fields are shown', async () => {
+  const body = {
+    error: 'INPUT_REQUIRED',
+    fields: ['package_id'],
+    allowed: { pin: '123456', redemption_code: 'ABCD-EFGH', package_id: ['steam-usa<&>20'] },
+    message: 'choose a listed package',
+    case_reason: 'NONE',
+    debug_trace: 'INTERNAL-TRACE-XYZ',
+    delivery: { code: 'DELIVERED-CODE-1' },
+    claim_code: 'CLAIM-CODE-2',
+  };
+  const secrets = ['123456', 'ABCD-EFGH', 'INTERNAL-TRACE-XYZ', 'DELIVERED-CODE-1', 'CLAIM-CODE-2'];
+  for (const route of ['POST /v1/quotes', 'POST /v1/orders']) {
+    const box = loggedIn({ [route]: [err(422, body)] });
+    const args = route === 'POST /v1/quotes'
+      ? ['quote', '--product', 'steam-usa', '--package', 'steam-usa<&>99', '--chain', '8453', '--token', 'USDC']
+      : ['buy', '--quote', BRANDS.steam.quotePayable.quote_id];
+    const j = await runGift([...args, '--json'], { box });
+    assert.equal(j.code, 1);
+    assert.equal(j.json.error.code, 'INPUT_REQUIRED');
+    assert.deepEqual(j.json.error.details.allowed, { package_id: ['steam-usa<&>20'] });
+    assert.deepEqual(j.json.error.details.fields, ['package_id']);
+    assert.equal(j.json.error.details.message, 'choose a listed package');
+    assert.equal(j.json.error.details.case_reason, 'NONE');
+    const h = await runGift(args, { box });
+    assert.match(h.stdout, /allowed package_id: steam-usa<&>20/);
+    assert.match(h.stdout, /service: choose a listed package/);
+    for (const blob of [j.stdout, j.stderr, h.stdout, h.stderr]) {
+      for (const s of secrets) assert.equal(blob.includes(s), false, `${route} leaked ${s}`);
+      assert.equal(/\bpin\b|redemption_code|debug_trace|delivery/.test(blob), false, route);
+    }
+  }
+});
+
+test('an explicit key that differs from the recorded one is refused (exit 2) and never overwrites it', async () => {
+  const b = BRANDS.netflix;
+  const qid = b.quotePayable.quote_id;
+  const box = loggedIn({ 'POST /v1/orders': [{ lost: true }, ok(b.orders.awaiting_funds, 200)] });
+  const first = await runGift(['buy', '--quote', qid, '--json'], { box });
+  assert.equal(first.json.error.code, 'HTTP_UNREACHABLE');
+  const recorded = JSON.parse(fs.readFileSync(keyFile(box, qid), 'utf8')).idempotencyKey;
+
+  const other = await runGift(['buy', '--quote', qid, '--idempotency-key', 'another-key-0001', '--json'], { box });
+  assert.equal(other.code, 2);
+  assert.equal(other.json.error.code, 'IDEMPOTENCY_KEY_MISMATCH');
+  assert.ok(other.json.error.message.includes(recorded), 'names the recorded key');
+  assert.match(other.json.error.message, /Rerun without --idempotency-key/);
+  const human = await runGift(['buy', '--quote', qid, '--idempotency-key', 'another-key-0001'], { box });
+  assert.equal(human.code, 2);
+  assert.match(human.stdout, /IDEMPOTENCY_KEY_MISMATCH/);
+  assert.equal(JSON.parse(fs.readFileSync(keyFile(box, qid), 'utf8')).idempotencyKey, recorded, 'record unchanged');
+  assert.equal(calls(box).filter((c) => c.key === 'POST /v1/orders').length, 1, 'nothing sent on a mismatch');
+
+  // The recorded key itself is accepted, and so is no flag at all.
+  const same = await runGift(['buy', '--quote', qid, '--idempotency-key', recorded, '--json'], { box });
+  assert.equal(same.code, 0, same.stdout);
+  assert.equal(same.json.idempotencyKey, recorded);
+  const orderCalls = calls(box).filter((c) => c.key === 'POST /v1/orders');
+  assert.deepEqual(orderCalls.map((c) => c.headers['idempotency-key']), [recorded, recorded]);
+});
+
+test('an explicit key on a fresh quote is recorded exclusively and then reused', async () => {
+  const b = BRANDS.steam;
+  const qid = b.quotePayable.quote_id;
+  const box = loggedIn({ 'POST /v1/orders': [ok(b.orders.awaiting_funds, 201)] });
+  const r = await runGift(['buy', '--quote', qid, '--idempotency-key', 'chosen-key-0001', '--json'], { box });
+  assert.equal(r.code, 0);
+  assert.equal(JSON.parse(fs.readFileSync(keyFile(box, qid), 'utf8')).idempotencyKey, 'chosen-key-0001');
+  const again = await runGift(['buy', '--quote', qid, '--json'], { box });
+  assert.equal(again.json.idempotencyKey, 'chosen-key-0001');
+  assert.equal(again.json.idempotencyKeyReused, true);
+});
+
+test('concurrent gift buy runs for the same quote all send the same key', async () => {
+  const b = BRANDS.netflix;
+  const qid = b.quotePayable.quote_id;
+  for (let round = 0; round < 3; round++) {
+    const box = loggedIn({ 'POST /v1/orders': [ok(b.orders.awaiting_funds, 201)] });
+    const runs = await Promise.all(Array.from({ length: 4 }, () => runGift(['buy', '--quote', qid, '--json'], { box })));
+    for (const r of runs) assert.equal(r.code, 0, r.stdout);
+    const sent = new Set(calls(box).filter((c) => c.key === 'POST /v1/orders').map((c) => c.headers['idempotency-key']));
+    const printed = new Set(runs.map((r) => r.json.idempotencyKey));
+    assert.equal(sent.size, 1, `round ${round}: one key sent`);
+    assert.deepEqual([...printed], [...sent]);
+    assert.equal(JSON.parse(fs.readFileSync(keyFile(box, qid), 'utf8')).idempotencyKey, [...sent][0]);
+    assert.equal(fs.readdirSync(path.dirname(keyFile(box, qid))).filter((f) => f.endsWith('.tmp')).length, 0, 'no temp files left');
+  }
 });

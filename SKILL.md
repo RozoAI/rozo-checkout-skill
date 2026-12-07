@@ -43,9 +43,7 @@ metadata:
         - ROZO_CHECKOUT_AC_BASE         # trusted router or explicit loopback development endpoint
         - ROZO_CHECKOUT_X402_KEY         # x402 agent key (else ~/.rozo-checkout/x402-key)
         - ROZO_CHECKOUT_X402_BASE        # x402 endpoint override (testing)
-        - ROZO_GIFT_BUYER_TOKEN          # gift cards: buyer credential override (else ~/.rozo-checkout/gift-buyer-credential)
-        - ROZO_GIFT_API_BASE             # gift cards: loopback-only override for tests
-    filesystem:
+        - ROZO_GIFT_BUYER_TOKEN          # gift cards: buyer credential override (else ~/.rozo-checkout/gift-buyer-credential)    filesystem:
       - "~/.rozo-checkout/  (state + prefs + optional .env; created by this tool)"
       - "~/.rozo-checkout/agent-checkout-credential (opt-in beta, mode 0600, authenticates owner approval requests)"
       - "~/.rozo-checkout/x402-key  (x402 agent key, mode 0600, written once by x402 topup)"

@@ -31,7 +31,6 @@ import {
   COUNTRY_RE,
   QUERY_MAX,
   giftApi,
-  giftBase,
   giftCredentialPath,
   maskGiftCredential,
   validateGiftCredential,
@@ -249,7 +248,9 @@ function printFailure(payload) {
   out(`${red('✗')} ${bold(e.code || 'ERROR')}`);
   if (e.message) out(`  ${e.message}`);
   const d = e.details || {};
+  if (d.message) out(`  service: ${d.message}`);
   if (d.reason) out(`  reason: ${d.reason}`);
+  if (d.case_reason) out(`  case: ${d.case_reason}`);
   if (d.fields?.length) out(`  fields: ${d.fields.join(', ')}`);
   if (d.allowed) {
     for (const [k, v] of Object.entries(d.allowed)) {
@@ -507,7 +508,6 @@ const commands = {
   },
 
   async login(opts) {
-    giftBase(); // refuse an untrusted origin before the credential is read
     const credential = validateGiftCredential(await readTokenInput(opts));
     // Verify before saving: a credential the service refuses is never stored.
     const { json } = await giftApi('GET', '/v1/orders', { credential });
