@@ -420,9 +420,32 @@ test('create flow: 503 / 400 router errors get clear messages', async () => {
     await withEnv([['/create-invoice', () => json({ ok: false, error: code, message: 'x' }, status)]], async () => {
       const { payload } = await capture(() => runBitrefill(ARGS));
       assert.equal(payload.error.code, code);
-      assert.match(payload.error.message, new RegExp(needle, 'i'));
+      if (status === 400) {
+        // A 4xx refusal keeps the service's own words; our advice is guidance.
+        assert.equal(payload.error.message, 'x');
+        assert.equal(payload.nothingCreated, true);
+        assert.match(payload.guidance, new RegExp(needle, 'i'));
+      } else {
+        assert.match(payload.error.message, new RegExp(needle, 'i'));
+      }
     });
   }
+});
+
+test('create flow: an over-limit refusal from the service is shown verbatim; nothing is created', async () => {
+  const message = 'Native coin payment is limited to $3500 per invoice. Pay with USDC/USDT instead.';
+  await withEnv(
+    [['/create-invoice', () => json({ ok: false, code: 'AMOUNT_OUT_OF_RANGE', error: { code: 'AMOUNT_OUT_OF_RANGE', message }, message }, 400)]],
+    async (calls) => {
+      const { payload, exitCode } = await capture(() => runBitrefill(ARGS));
+      assert.equal(exitCode, 1);
+      assert.equal(payload.error.code, 'AMOUNT_OUT_OF_RANGE');
+      assert.equal(payload.error.message, message);
+      assert.equal(payload.nothingCreated, true);
+      assert.equal(payload.deposit, undefined);
+      assert.ok(!calls.some((c) => c.url.includes('/payments/')), 'no order was read as created');
+    },
+  );
 });
 
 test('status without a local record detects bitrefill from the orderId prefix', async () => {

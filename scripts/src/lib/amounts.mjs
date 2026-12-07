@@ -56,7 +56,7 @@ export const CHAIN_FAMILY = {
  * Native coins (ETH, BNB, POL, SOL) are listed after the stablecoins on their
  * chain. They are accepted here, but an order for one is only created when the
  * router's quote-invoice lists it in `supportedSources` for that invoice (see
- * nativeOfferFor), and only inside the native USD bounds.
+ * nativeOfferFor). Per-order USD limits are the service's (create-invoice).
  */
 export const SUPPORTED_SOURCES = [
   { chainId: '1', chain: 'Ethereum', tokens: ['USDC', 'USDT', 'ETH'] },
@@ -86,29 +86,11 @@ export const NATIVE_COINS = Object.freeze({
   '900:SOL': { chainId: '900', symbol: 'SOL', decimals: 9 },
 });
 
-/**
- * Customer limit on one native ETH, BNB or SOL order, in USD of callerPays (service fee
- * included): $12,750. Mirrors checkout.rozo.ai, MPP Router and the rozo-intents-api
- * app_config knob NATIVE_MAX_ORDER_USD_merchant_openrouter (backend hard cap
- * MAX_NATIVE_PAYIN_USD $13,500). Was $3,500. Payers are promised only up to 10,000
- * OpenRouter credits ($10,605 with the fee; founder 2026-11-18 "10000 credits for all"),
- * so the room above that is a margin that keeps a 10,000-credit order from being refused.
- */
-export const NATIVE_MAX_USD = 12750;
-
-/** POL keeps its own $3,500 limit: a larger POL order exceeds the 100,000 coin NEAR conversion limit. */
-export const POL_MAX_USD = 3500;
-
-/** Customer limit in USD for the native coin `symbol` (upper case). */
-export function nativeMaxUsdFor(symbol) {
-  return String(symbol || '').trim().toUpperCase() === 'POL' ? POL_MAX_USD : NATIVE_MAX_USD;
-}
-
-/**
- * Fallback USD minimum per native coin, used only when the quote does not
- * carry its own `nativeMinUsd`. Native ETH on Ethereum needs $1 because of gas.
- */
-export const NATIVE_MIN_USD_FALLBACK = Object.freeze({ '1:ETH': 1 });
+// Per-order USD limits for native coins (minimum and maximum) are NOT copied
+// here. The service sets them, reports its current values in the quote
+// (`nativeMinUsd`, `nativeMaxUsd`), and refuses an order outside them at
+// create-invoice, before anything is created or paid. The CLI shows the quoted
+// values as information only and shows the service's refusal verbatim.
 
 /** Per-(chain, token) decimals. Keys are `${chainId}:${SYMBOL}`. */
 const DECIMALS = {
@@ -319,36 +301,50 @@ export function isNativeTokenAddress(tokenAddress) {
 }
 
 /**
- * USD minimum for a native coin on this invoice: the quote's own
- * `nativeMinUsd` (shaped { "<chainId>": { "<SYMBOL>": number } }) when it says,
- * else NATIVE_MIN_USD_FALLBACK, else null (no minimum known).
+ * A per-coin USD figure from the quote, shaped { "<chainId>": { "<SYMBOL>": number } }
+ * (`nativeMinUsd`, `nativeMaxUsd`), or null when the quote does not say.
+ * Information only: never used to refuse an order.
  */
-export function nativeMinUsdFor(chainId, tokenSymbol, quoteNativeMinUsd) {
+function quotedUsdFor(chainId, tokenSymbol, table) {
   const cid = String(chainId).trim();
   const sym = String(tokenSymbol || '').trim().toUpperCase();
-  const fromQuote = quoteNativeMinUsd?.[cid]?.[sym];
-  const n = Number(fromQuote);
-  if (fromQuote !== undefined && fromQuote !== null && Number.isFinite(n) && n > 0) return n;
-  return NATIVE_MIN_USD_FALLBACK[`${cid}:${sym}`] ?? null;
+  const raw = table && typeof table === 'object' ? table?.[cid]?.[sym] : undefined;
+  const n = Number(raw);
+  return raw !== undefined && raw !== null && raw !== '' && Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** The service's current USD minimum for a native coin, as the quote states it, or null. */
+export function nativeMinUsdFor(chainId, tokenSymbol, quoteNativeMinUsd) {
+  return quotedUsdFor(chainId, tokenSymbol, quoteNativeMinUsd);
+}
+
+/** The service's current USD maximum for a native coin, as the quote states it, or null. */
+export function nativeMaxUsdFor(chainId, tokenSymbol, quoteNativeMaxUsd) {
+  return quotedUsdFor(chainId, tokenSymbol, quoteNativeMaxUsd);
 }
 
 /**
  * Is this native coin on offer for this invoice? It must be listed in the
- * router's quote-invoice `supportedSources` ({ "<chainId>": ["USDC", "ETH"] })
- * and the invoice must sit inside the native USD bounds. A missing or
- * malformed supportedSources means "not offered": native coins are never
- * assumed.
+ * router's quote-invoice `supportedSources` ({ "<chainId>": ["USDC", "ETH"] }).
+ * A missing or malformed supportedSources means "not offered": native coins
+ * are never assumed.
  *
- * @returns {{ok:boolean, code:string|null, reason:string|null, minUsd:number|null}}
+ * The invoice amount is NOT checked against any limit here. The service owns
+ * the per-order limits and refuses at create-invoice, before anything is
+ * created or paid; `minUsd` / `maxUsd` are the quote's own current figures,
+ * returned for display only.
+ *
+ * @returns {{ok:boolean, code:string|null, reason:string|null, minUsd:number|null, maxUsd:number|null}}
  */
-export function nativeOfferFor({ chainId, tokenSymbol, supportedSources, nativeMinUsd, callerPaysUsd }) {
+export function nativeOfferFor({ chainId, tokenSymbol, supportedSources, nativeMinUsd, nativeMaxUsd }) {
   const cid = String(chainId).trim();
   const sym = String(tokenSymbol || '').trim().toUpperCase();
   const label = `${sym} on ${chainName(cid)}`;
-  const minUsd = nativeMinUsdFor(cid, sym, nativeMinUsd);
   if (!isNativeSource(cid, sym)) {
-    return { ok: false, code: 'NOT_NATIVE', reason: `${label} is not a native coin.`, minUsd: null };
+    return { ok: false, code: 'NOT_NATIVE', reason: `${label} is not a native coin.`, minUsd: null, maxUsd: null };
   }
+  const minUsd = nativeMinUsdFor(cid, sym, nativeMinUsd);
+  const maxUsd = nativeMaxUsdFor(cid, sym, nativeMaxUsd);
   const list = supportedSources && typeof supportedSources === 'object' ? supportedSources[cid] : null;
   if (!Array.isArray(list) || !list.map((t) => String(t).toUpperCase()).includes(sym)) {
     return {
@@ -356,39 +352,8 @@ export function nativeOfferFor({ chainId, tokenSymbol, supportedSources, nativeM
       code: 'NATIVE_NOT_OFFERED',
       reason: `${label} is not offered for this invoice. Pay with USDC or USDT instead.`,
       minUsd,
+      maxUsd,
     };
   }
-  const usd = Number(callerPaysUsd);
-  // Without a USD amount the native cap and the minimum cannot be checked, so
-  // refuse the native coin rather than let the order through unchecked.
-  if (!Number.isFinite(usd) || usd <= 0) {
-    return {
-      ok: false,
-      code: 'NATIVE_AMOUNT_UNKNOWN',
-      reason: `The quote carries no USD amount, so ${label} cannot be checked against the native limits. Pay with USDC or USDT instead.`,
-      minUsd,
-    };
-  }
-  {
-    const maxUsd = nativeMaxUsdFor(sym);
-    if (usd > maxUsd) {
-      return {
-        ok: false,
-        code: 'NATIVE_AMOUNT_TOO_HIGH',
-        reason: `This invoice is too large for ${sym} ($${usd} including the service fee); ${
-          sym === 'POL' ? `POL takes invoices up to $${POL_MAX_USD.toLocaleString('en-US')}` : 'ETH, BNB and SOL take OpenRouter invoices of up to 10,000 credits'
-        }. Pay with USDC or USDT instead.`,
-        minUsd,
-      };
-    }
-    if (minUsd !== null && usd < minUsd) {
-      return {
-        ok: false,
-        code: 'NATIVE_AMOUNT_TOO_LOW',
-        reason: `${label} needs an invoice of at least $${minUsd}; this one is $${usd}. Pay with another coin.`,
-        minUsd,
-      };
-    }
-  }
-  return { ok: true, code: null, reason: null, minUsd };
+  return { ok: true, code: null, reason: null, minUsd, maxUsd };
 }

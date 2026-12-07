@@ -23,8 +23,9 @@ import {
   chainName,
 } from './lib/amounts.mjs';
 import { parseDeadline } from './lib/expiry.mjs';
-import { ZEC_BETA_PARAM, ZEC_SHIELDED_MAX_USD, isZecSource, zecShieldedOfferFor } from './lib/zec.mjs';
+import { ZEC_BETA_PARAM, isZecSource, zecShieldedOfferFor } from './lib/zec.mjs';
 import { checkQuotePricing } from './lib/guards.mjs';
+import { routerRefusalOf, refusalPayload } from './lib/router-refusal.mjs';
 
 function derivePayable(snapshot, now) {
   const cb = snapshot.coinbase;
@@ -98,13 +99,22 @@ async function main(argv) {
   const now = Date.now();
   // The beta opt-in is read-only here: it only makes the router SAY whether
   // shielded ZEC is on offer. create-order sends it again, only for ZEC.
-  const quote = await quoteInvoice({ url: String(url), beta: ZEC_BETA_PARAM,
-    utmSource: typeof args['utm-source'] === 'string' ? args['utm-source'] : undefined });
+  let quote;
+  try {
+    quote = await quoteInvoice({ url: String(url), beta: ZEC_BETA_PARAM,
+      utmSource: typeof args['utm-source'] === 'string' ? args['utm-source'] : undefined });
+  } catch (err) {
+    // The service refused the quote: show its words, unchanged.
+    const refusal = routerRefusalOf(err);
+    if (!refusal) throw err;
+    emit(refusalPayload(refusal, { step: 'quote', linkId }), EXIT_ERROR);
+  }
   const snapshot = snapshotFromQuote(quote);
   const payability = derivePayable(snapshot, now);
 
   // Native coins on offer for THIS invoice: listed by the router's
-  // supportedSources and inside the native USD bounds. Never assumed.
+  // supportedSources. Never assumed. minUsd / maxUsd are the quote's own
+  // current limits, shown for information; the service enforces them.
   const nativeOffered = Object.values(NATIVE_COINS)
     .map((c) => ({
       chainId: c.chainId,
@@ -115,13 +125,19 @@ async function main(argv) {
         tokenSymbol: c.symbol,
         supportedSources: quote?.supportedSources,
         nativeMinUsd: quote?.nativeMinUsd,
-        callerPaysUsd: snapshot.callerPays ?? snapshot.original,
+        nativeMaxUsd: quote?.nativeMaxUsd,
       }),
     }))
     .filter((c) => c.offer.ok)
-    .map((c) => ({ chainId: c.chainId, tokenSymbol: c.tokenSymbol, chain: c.chain, minUsd: c.offer.minUsd }));
-  // Shielded ZEC on offer for THIS invoice (Beta): the router must list ZEC,
-  // flag shielded as available, and the invoice must sit inside the beta bounds.
+    .map((c) => ({
+      chainId: c.chainId,
+      tokenSymbol: c.tokenSymbol,
+      chain: c.chain,
+      minUsd: c.offer.minUsd,
+      maxUsd: c.offer.maxUsd,
+    }));
+  // Shielded ZEC on offer for THIS invoice (Beta): the router must list ZEC
+  // and flag shielded as available. Its per-order limits are the service's.
   const zecOffer = zecShieldedOfferFor({
     supportedSources: quote?.supportedSources,
     sourceMeta: quote?.sourceMeta,
@@ -132,8 +148,7 @@ async function main(argv) {
     code: zecOffer.code,
     reason: zecOffer.reason,
     requiredConfirmations: zecOffer.requiredConfirmations,
-    maxUsd: ZEC_SHIELDED_MAX_USD,
-    note: 'ZEC (Beta) is paid from a shielded wallet, exact amount in one transaction; the CLI shows the address, amount and payment URI and never sends. Underpayments are not refunded automatically.',
+    note: 'ZEC (Beta) is paid from a shielded wallet, exact amount in one transaction; the CLI shows the address, amount and payment URI and never sends. Underpayments are not refunded automatically. Per-order limits are set by the service, which refuses an order outside them before anything is created.',
   };
   const zecRequested = chosenSource && isZecSource(chosenSource.chainId, chosenSource.tokenSymbol) ? zecOffer : null;
   const nativeRequested = chosenSource && isNativeSource(chosenSource.chainId, chosenSource.tokenSymbol)
@@ -141,7 +156,7 @@ async function main(argv) {
         ...chosenSource,
         supportedSources: quote?.supportedSources,
         nativeMinUsd: quote?.nativeMinUsd,
-        callerPaysUsd: snapshot.callerPays ?? snapshot.original,
+        nativeMaxUsd: quote?.nativeMaxUsd,
       })
     : null;
 
@@ -178,8 +193,9 @@ async function main(argv) {
     zecShielded,
     nativeNote:
       'Native coins are exact-out: the coin amount is fixed at order creation and its price is ' +
-      'locked only until quoteExpiresAt. ETH, BNB and SOL: OpenRouter invoices of up to 10,000 ' +
-      'credits (about $10,500); POL: up to $3,500; native ETH on Ethereum needs $1.',
+      'locked only until quoteExpiresAt. Per-order limits are set by the service: minUsd / maxUsd ' +
+      'above are its current figures, for information; an order outside them is refused by the ' +
+      'service before anything is created, and the CLI shows that answer.',
     quoteReceipt: quote?.quoteReceipt ?? null,
     quoteReceiptTtlSeconds: 60,
     quoteReceiptNote:

@@ -104,7 +104,9 @@ function printJson(payload) {
 function printError(payload) {
   const e = payload?.error || {};
   out(`${red('✗')} ${bold(e.code || 'ERROR')}`);
+  if (payload?.refusedBy === 'service') out(`  ${dim(`The service answered (HTTP ${e.httpStatus ?? '4xx'}):`)}`);
   if (e.message) out(`  ${e.message}`);
+  if (e.hint) out(`  ${dim(`hint: ${e.hint}`)}`);
   if (payload?.guidance) out(`  ${yellow(payload.guidance)}`);
 }
 

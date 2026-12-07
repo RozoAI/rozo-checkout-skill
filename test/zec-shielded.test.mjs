@@ -20,7 +20,7 @@ import {
   validateShieldedDeposit,
   zecStatusOf,
   ZEC_BETA_PARAM,
-  ZEC_SHIELDED_MAX_USD,
+  zecDepositWarnings,
 } from '../scripts/src/lib/zec.mjs';
 import { reuseGuard, validateDepositInstructions, classifyStatus } from '../scripts/src/lib/guards.mjs';
 import { chainFamily, chainName, decimalsFor, isSupportedSource, isNativeSource } from '../scripts/src/lib/amounts.mjs';
@@ -143,7 +143,7 @@ test('ZEC is a supported, non-native source on chain 9133 with 8 decimals and it
   assert.equal(zecRequiredConfirmations(110), 2);
 });
 
-test('offer gate: needs ZEC listed, shieldedAvailable, and an invoice inside the beta bounds', () => {
+test('offer gate: needs ZEC listed and shieldedAvailable; the amount limits are the service\'s', () => {
   const ok = zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: { 'ZEC@9133': ZEC_META }, callerPaysUsd: '10.61' });
   assert.deepEqual([ok.ok, ok.requiredConfirmations], [true, 1]);
   assert.equal(zecShieldedOfferFor({ supportedSources: { 8453: ['USDC'] }, sourceMeta: { 'ZEC@9133': ZEC_META }, callerPaysUsd: '10' }).code, 'ZEC_NOT_OFFERED');
@@ -151,12 +151,14 @@ test('offer gate: needs ZEC listed, shieldedAvailable, and an invoice inside the
   assert.equal(zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: {}, callerPaysUsd: '10' }).code, 'ZEC_SHIELDED_NOT_AVAILABLE');
   // snake_case spelling is accepted too
   assert.equal(zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: { 'ZEC@9133': { shielded_available: true } }, callerPaysUsd: '10' }).ok, true);
-  // Beta cap is $3,500 per payment (was $1,200).
-  assert.equal(ZEC_SHIELDED_MAX_USD, 3500);
-  assert.equal(zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: { 'ZEC@9133': ZEC_META }, callerPaysUsd: '3500' }).ok, true);
-  assert.equal(zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: { 'ZEC@9133': ZEC_META }, callerPaysUsd: String(ZEC_SHIELDED_MAX_USD + 0.01) }).code, 'ZEC_AMOUNT_TOO_HIGH');
-  assert.equal(zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: { 'ZEC@9133': ZEC_META }, callerPaysUsd: '4.99' }).code, 'ZEC_AMOUNT_TOO_LOW');
-  assert.equal(zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: { 'ZEC@9133': ZEC_META }, callerPaysUsd: null }).code, 'ZEC_AMOUNT_UNKNOWN');
+  // No local copy of the per-order limits: any amount is left to the service,
+  // which refuses at create-invoice before anything is created.
+  for (const usd of ['3500', '3500.01', '1200.01', '50000', '4.99', '0.01']) {
+    assert.equal(zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: { 'ZEC@9133': ZEC_META }, callerPaysUsd: usd }).ok, true, usd);
+  }
+  const unknown = zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: { 'ZEC@9133': ZEC_META }, callerPaysUsd: null });
+  assert.deepEqual([unknown.ok, unknown.requiredConfirmations], [true, null]);
+  assert.equal(zecDepositWarnings({ requiredConfirmations: 1 }).some((w) => /\$\d/.test(w)), false, 'no limit number in the warnings');
 });
 
 test('payment URI: one payment, amount and memo only, exact address and amount', () => {
@@ -342,14 +344,32 @@ test('create: router refusals surface by code; an offer the quote does not make 
         const { payload, exitCode } = await capture(() => runCreateOrder(createArgs()));
         assert.equal(exitCode, 1);
         assert.equal(payload.error.code, code);
+        assert.equal(payload.error.message, 'refused');
+        assert.equal(payload.nothingCreated, true);
       },
     );
   }
-  await withHttp([['/quote-invoice', () => json(quoteBody({ callerPays: '3500.01' }))]], async (calls) => {
-    const { payload } = await capture(() => runCreateOrder(createArgs()));
-    assert.equal(payload.error.code, 'ZEC_AMOUNT_TOO_HIGH');
-    assert.ok(!calls.some((c) => c.url.includes('/create-invoice')));
-  });
+  // Above the shielded limit the CLI no longer refuses on its own copy: the
+  // request goes to the service and the service's message is shown verbatim.
+  const capMessage = 'Shielded ZEC payment is limited to $3500 per invoice. Pay with transparent ZEC or USDC/USDT instead.';
+  await withHttp(
+    [
+      ['/quote-invoice', () => json(quoteBody({ callerPays: '3500.01' }))],
+      ['/create-invoice', () => json({ error: capMessage, code: 'UNSUPPORTED_SOURCE', message: capMessage }, 400)],
+    ],
+    async (calls) => {
+      const { payload, exitCode } = await capture(() => runCreateOrder(createArgs()));
+      assert.equal(exitCode, 1);
+      const post = calls.find((c) => c.url.includes('/create-invoice'));
+      assert.ok(post, 'the request reached the service');
+      assert.equal(post.body.source.shielded, true);
+      assert.equal(payload.error.code, 'UNSUPPORTED_SOURCE');
+      assert.equal(payload.error.message, capMessage);
+      assert.equal(payload.nothingCreated, true);
+      assert.equal(payload.rozoPaymentId, undefined);
+      assert.ok(!calls.some((c) => c.url.includes('/payments/')), 'no order is treated as created');
+    },
+  );
   const bad = zecPayment({ paymentUri: `zcash:${UA}?amount=0.009` });
   await withHttp(
     [

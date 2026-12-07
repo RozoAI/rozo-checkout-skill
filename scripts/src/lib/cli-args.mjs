@@ -588,12 +588,16 @@ COINS (--with)
   native coins: eth-ethereum  eth-base  eth-arbitrum  bnb-bnb (or bnb)
                 sol-solana (or sol)  pol-polygon (or pol)
   shielded ZEC: --with zec --shielded   (prints the address, amount and payment
-                URI to scan with a shielded wallet; never sends; limits apply)
+                URI to scan with a shielded wallet; never sends; the service
+                sets the per-payment limits)
   or give them raw:  --chain 900 --token USDT
 
 NATIVE COINS
-  Offered only when the invoice's quote lists the coin, and only for invoices
-  up to 10,000 OpenRouter credits (about $10,500; POL: up to $3,500; native ETH on Ethereum: $1 minimum). The order is exact-out:
+  Offered only when the invoice's quote lists the coin. Per-order limits are
+  set by the service, which refuses an invoice outside them before anything is
+  created; the CLI shows its message. At the time of writing:
+  up to 10,000 OpenRouter credits (about $10,500; POL: up to $3,500; native
+  ETH on Ethereum: $1 minimum). The order is exact-out:
   send exactly the coin amount shown. Its price is locked only until the time
   shown (about an hour); after that do not send, start a new order. The coin
   amount includes an FX spread on top of the service fee, and your wallet also
