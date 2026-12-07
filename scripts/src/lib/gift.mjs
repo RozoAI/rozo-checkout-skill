@@ -356,9 +356,11 @@ export function scrubCredential(value) {
  *
  *   - CARD_SECRET_KEYS (pin, card_code, claim_code, redemption_code,
  *     ack_token, secret, ...) and any `delivery` object: always removed.
- *   - a key named `code`: removed only when its object also holds a secret
- *     key, or when it sits under a `delivery` or `claim` key. A `code` in an
- *     `error` object, a product code or a currency code is left alone.
+ *   - a key named `code`: removed when its own object also holds a secret
+ *     key, or when any ancestor key is `delivery` or `claim`; otherwise kept.
+ *     The rule is purely local: no ancestor name (such as `error`) exempts
+ *     it. So {error:{code:"X"}} or a product or currency code survives only
+ *     because neither condition holds.
  */
 export function stripCardMaterial(value) {
   let dropped = 0;
@@ -373,20 +375,17 @@ export function stripCardMaterial(value) {
           dropped += 1;
           continue;
         }
-        if (k === 'code' && !ctx.inError && (hasSecretSibling || ctx.underClaim)) {
+        if (k === 'code' && (hasSecretSibling || ctx.underClaim)) {
           dropped += 1;
           continue;
         }
-        out[k] = walk(v[k], {
-          inError: ctx.inError || k === 'error',
-          underClaim: ctx.underClaim || CODE_PARENT_KEYS.has(k),
-        });
+        out[k] = walk(v[k], { underClaim: ctx.underClaim || CODE_PARENT_KEYS.has(k) });
       }
       return out;
     }
     return v;
   };
-  return { value: walk(value, { inError: false, underClaim: false }), dropped };
+  return { value: walk(value, { underClaim: false }), dropped };
 }
 
 /** What a server body may become before it is shown: same fields, minus secrets. */

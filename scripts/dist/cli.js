@@ -61795,20 +61795,17 @@ function stripCardMaterial(value) {
           dropped += 1;
           continue;
         }
-        if (k === "code" && !ctx.inError && (hasSecretSibling || ctx.underClaim)) {
+        if (k === "code" && (hasSecretSibling || ctx.underClaim)) {
           dropped += 1;
           continue;
         }
-        out3[k] = walk3(v[k], {
-          inError: ctx.inError || k === "error",
-          underClaim: ctx.underClaim || CODE_PARENT_KEYS.has(k)
-        });
+        out3[k] = walk3(v[k], { underClaim: ctx.underClaim || CODE_PARENT_KEYS.has(k) });
       }
       return out3;
     }
     return v;
   };
-  return { value: walk3(value, { inError: false, underClaim: false }), dropped };
+  return { value: walk3(value, { underClaim: false }), dropped };
 }
 function safeBody(body) {
   return stripCardMaterial(scrubCredential(body)).value;

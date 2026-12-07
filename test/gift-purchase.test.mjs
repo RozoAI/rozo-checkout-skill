@@ -170,8 +170,11 @@ test('unit: the card filter removes secrets but keeps error codes, product codes
   for (const k of ['pin', 'card_code', 'claim_code', 'redemption_code', 'ack_token', 'secret']) {
     assert.deepEqual(safeBody({ a: { b: { [k]: 'S', keep: 1 } } }), { a: { b: { keep: 1 } } }, k);
   }
-  // Inside an error object `code` stays, but real secrets still go.
-  assert.deepEqual(safeBody({ error: { code: 'X', pin: '1' } }), { error: { code: 'X' } });
+  // No exemption by ancestor name: an `error` object is filtered like any other.
+  assert.deepEqual(safeBody({ error: { code: 'X', pin: '1' } }), { error: {} });
+  assert.deepEqual(safeBody({ error: { claim: { code: 'CARD-ABCD-1234', pin: '9876' } } }), { error: { claim: {} } });
+  assert.deepEqual(safeBody({ error: { claim: { code: 'CARD-ABCD-1234' } } }), { error: { claim: {} } });
+  assert.deepEqual(safeBody({ error: { nested: { code: 'Y', note: 'n' } } }), { error: { nested: { code: 'Y', note: 'n' } } });
 });
 
 test('unit: error details keep only allowlisted, filtered server fields', () => {
@@ -709,6 +712,39 @@ test('card secrets in an error body never reach human or --json output; only all
     for (const blob of [j.stdout, j.stderr, h.stdout, h.stderr]) {
       for (const s of secrets) assert.equal(blob.includes(s), false, `${route} leaked ${s}`);
       assert.equal(/\bpin\b|redemption_code|debug_trace|delivery/.test(blob), false, route);
+    }
+  }
+});
+
+test('a card code nested under an object named error is still removed (quote and buy, human and --json)', async () => {
+  const cases = [
+    {
+      body: { error: 'INPUT_REQUIRED', allowed: { error: { claim: { code: 'CARD-ABCD-1234', pin: '9876' } } } },
+      secrets: ['CARD-ABCD-1234', '9876'],
+      allowed: { error: { claim: {} } },
+    },
+    {
+      body: { error: 'INPUT_REQUIRED', allowed: { error: { code: 'CARD-XYZW-5678', pin: '1' }, package_id: ['steam-usa<&>20'] } },
+      secrets: ['CARD-XYZW-5678'],
+      allowed: { error: {}, package_id: ['steam-usa<&>20'] },
+    },
+  ];
+  for (const { body, secrets, allowed } of cases) {
+    for (const route of ['POST /v1/quotes', 'POST /v1/orders']) {
+      const box = loggedIn({ [route]: [err(422, body)] });
+      const args = route === 'POST /v1/quotes'
+        ? ['quote', '--product', 'steam-usa', '--package', 'steam-usa<&>20', '--chain', '8453', '--token', 'USDC']
+        : ['buy', '--quote', BRANDS.steam.quotePayable.quote_id];
+      const j = await runGift([...args, '--json'], { box });
+      assert.equal(j.code, 1);
+      assert.equal(j.json.error.code, 'INPUT_REQUIRED');
+      assert.deepEqual(j.json.error.details.allowed, allowed);
+      const h = await runGift(args, { box });
+      assert.match(h.stdout, /INPUT_REQUIRED/);
+      for (const blob of [j.stdout, j.stderr, h.stdout, h.stderr]) {
+        for (const s of secrets) assert.equal(blob.includes(s), false, `${route} leaked ${s}`);
+        assert.equal(/\bpin\b/.test(blob), false, route);
+      }
     }
   }
 });
