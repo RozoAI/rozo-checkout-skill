@@ -574,6 +574,8 @@ USAGE
   node scripts/dist/cli.js resume <rozoPaymentId>
   node scripts/dist/cli.js merchants [--find <name|domain>]   (services you can pay; read-only)
   node scripts/dist/cli.js x402 <topup|pay|balance>      (pay any x402 API; see x402 --help)
+  node scripts/dist/cli.js gift <search|product|quote|buy|status|orders|login>
+                                       (gift cards, by invitation; see gift --help)
 
 Other routes: on-chain BTC, USDT/TRX on TRON, USDT/Gram on TON, USDC on Arc,
 USDT/USDC on Celo, and transparent ZEC have dedicated Checkout web pages.

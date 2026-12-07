@@ -66,6 +66,7 @@ import {
 import { buildReport, classifyAttempt, isUuid, reportingEnabled, sendReport } from './lib/client-report.mjs';
 import { loadDirectory, merchantsPayload, NO_EXTRA_ACCOUNT, PAY_HERE_HOW_TO, SERVICES_JSON_URL } from './lib/merchants.mjs';
 import { runBind, runBindingStatus, runRequest, runRequestStatus, readAllStdin } from './agent-checkout.mjs';
+import { isGiftArgv, runGiftCommand } from './gift.mjs';
 
 class SkillErrorLike extends Error {
   constructor(code, message) {
@@ -1336,6 +1337,10 @@ async function cmdMerchants(opts) {
 async function main() {
   if (isAgentCheckoutArgv(process.argv.slice(2))) {
     return cmdAgentCheckout(process.argv.slice(2));
+  }
+  // Gift cards (beta, by invitation): never sends funds, never shows a card code.
+  if (isGiftArgv(process.argv.slice(2))) {
+    return runGiftCommand(process.argv.slice(2), { version: VERSION });
   }
   if (isX402Argv(process.argv.slice(2))) {
     let x402opts;
