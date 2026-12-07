@@ -721,6 +721,76 @@ test('create: a per-order cap refusal keeps the service\'s code, message and hin
   );
 });
 
+test('create: a 409 about an existing order keeps its id, status and body and never says nothing was paid', async () => {
+  const body = {
+    code: 'ORDER_ALREADY_ACTIVE',
+    message: 'An order for this link is already past awaiting payment.',
+    rozoPaymentId: ID,
+    status: 'payment_started',
+  };
+  await withHttp(
+    [
+      ['/quote-invoice', () => json(quoteBody())],
+      ['/create-invoice', () => json(body, 409)],
+    ],
+    async (calls) => {
+      const { payload, exitCode } = await capture(() => runCreateOrder(createArgs()));
+      assert.equal(exitCode, 1);
+      assert.equal(payload.error.code, 'ORDER_ALREADY_ACTIVE');
+      assert.equal(payload.error.message, body.message);
+      assert.equal(payload.error.httpStatus, 409);
+      assert.deepEqual(payload.error.details.body, body, 'the full body is kept');
+      assert.equal(payload.rozoPaymentId, ID, 'the order id needed to recover is kept');
+      assert.equal(payload.nothingCreated, undefined);
+      assert.equal(payload.nothingPaid, undefined);
+      assert.doesNotMatch(payload.guidance, /nothing was (created or )?paid/i);
+      assert.match(payload.guidance, /Check the existing order before paying again/);
+      assert.ok(!calls.some((c) => c.url.includes('/payments/')));
+    },
+  );
+  // A 400 whose body names an existing order is not plain either.
+  await withHttp(
+    [
+      ['/quote-invoice', () => json(quoteBody())],
+      ['/create-invoice', () => json({ code: 'PAYMENT_EXPIRED', message: 'expired', retryable: true, existing: { rozoPaymentId: ID } }, 400)],
+    ],
+    async () => {
+      const { payload } = await capture(() => runCreateOrder(createArgs()));
+      assert.equal(payload.nothingPaid, undefined);
+      assert.equal(payload.rozoPaymentId, ID);
+      assert.equal(payload.error.details.body.retryable, true);
+    },
+  );
+  // A 4xx with an unreadable body: we cannot tell, so no "nothing paid" claim.
+  await withHttp(
+    [
+      ['/quote-invoice', () => json(quoteBody())],
+      ['/create-invoice', () => new Response('<html>bad request</html>', { status: 400, headers: { 'content-type': 'text/html' } })],
+    ],
+    async () => {
+      const { payload } = await capture(() => runCreateOrder(createArgs()));
+      assert.equal(payload.nothingPaid, undefined);
+    },
+  );
+});
+
+test('create: a plain over-limit refusal keeps the full body next to the verbatim message', async () => {
+  const body = { error: 'Native coin payment is limited to $3500 per invoice. Pay with USDC/USDT instead.', code: 'UNSUPPORTED_SOURCE', message: 'Native coin payment is limited to $3500 per invoice. Pay with USDC/USDT instead.', normalized_input: { url: LINK }, link_id_detected: LINK_ID };
+  await withHttp(
+    [
+      ['/quote-invoice', () => json(quoteBody({ callerPays: '20000' }))],
+      ['/create-invoice', () => json(body, 400)],
+    ],
+    async () => {
+      const { payload } = await capture(() => runCreateOrder(createArgs()));
+      assert.equal(payload.error.message, body.message);
+      assert.equal(payload.error.details.body.code, 'UNSUPPORTED_SOURCE');
+      assert.equal(payload.nothingCreated, true);
+      assert.equal(payload.nothingPaid, true);
+    },
+  );
+});
+
 test('quote: a 4xx from quote-invoice is shown as the service worded it', async () => {
   await withHttp(
     [['/quote-invoice', () => json({ code: 'INVOICE_UNSUPPORTED', message: 'This invoice cannot be paid here.', hint: 'merchant' }, 400)]],

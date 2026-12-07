@@ -1858,6 +1858,60 @@ function assertNotBlacklisted(targets, blacklist) {
 
 // scripts/src/lib/router-refusal.mjs
 var REFUSAL_GUIDANCE = "The service refused this request; nothing was created or paid by it. Follow the message above.";
+var EXISTING_ORDER_GUIDANCE = "The service refused this request. Check the existing order before paying again.";
+var PLAIN_STATUSES = /* @__PURE__ */ new Set([400, 403, 422]);
+var ORDER_KEYS = /* @__PURE__ */ new Set([
+  "rozopaymentid",
+  "rozo_payment_id",
+  "paymentid",
+  "payment_id",
+  "intentid",
+  "intent_id",
+  "orderid",
+  "order_id",
+  "existingorder",
+  "existing_order",
+  "existing",
+  "order",
+  "payment",
+  "status",
+  "orderstatus",
+  "paymentstatus",
+  "payment_status",
+  "deposit",
+  "depositaddress",
+  "receiveraddress",
+  "txhash",
+  "tx_hash",
+  "amountreceived",
+  "confirmedat",
+  "moneydetected",
+  "paid",
+  "funded",
+  "retryable",
+  "confirmed",
+  "paymentlink"
+]);
+var INPUT_ECHO_KEYS = /* @__PURE__ */ new Set(["normalized_input", "link_id_detected"]);
+function mentionsOrder(value, depth = 0) {
+  if (!value || typeof value !== "object" || depth > 6) return false;
+  if (Array.isArray(value)) return value.some((v) => mentionsOrder(v, depth + 1));
+  for (const [k, v] of Object.entries(value)) {
+    const key = k.toLowerCase();
+    if (INPUT_ECHO_KEYS.has(key)) continue;
+    if (ORDER_KEYS.has(key) && v !== null && v !== void 0 && v !== false && v !== "") return true;
+    if (mentionsOrder(v, depth + 1)) return true;
+  }
+  return false;
+}
+function orderIdOf(body) {
+  if (!body || typeof body !== "object") return null;
+  for (const src of [body, body.existing, body.existingOrder, body.error]) {
+    const id = src && typeof src === "object" ? src.rozoPaymentId ?? src.rozo_payment_id : null;
+    if (typeof id === "string" && id) return id;
+  }
+  return null;
+}
 function hintOf(body) {
   const raw = body?.hint ?? (body?.error && typeof body.error === "object" ? body.error.hint : void 0);
   return typeof raw === "string" && raw.trim() && raw.length <= 200 ? raw.trim() : null;
@@ -1865,28 +1919,45 @@ function hintOf(body) {
 function routerRefusalOf(err) {
   const status = err?.details?.httpStatus;
   if (!Number.isInteger(status) || status < 400 || status > 499 || status === 429) return null;
+  const body = err.details?.body ?? null;
+  const parsed = body !== null && typeof body === "object";
   return {
     httpStatus: status,
     code: err.code,
     message: err.message,
-    hint: hintOf(err.details?.body)
+    hint: parsed ? hintOf(body) : null,
+    body,
+    // Unparsable body: we cannot see what it says, so it is not plain.
+    plain: PLAIN_STATUSES.has(status) && parsed && !mentionsOrder(body),
+    rozoPaymentId: parsed ? orderIdOf(body) : null
   };
 }
 function refusalPayload(refusal, { step, linkId = null, advice = null } = {}) {
-  return {
+  const base = {
     success: false,
     step,
     error: {
       code: refusal.code,
       message: refusal.message,
       ...refusal.hint ? { hint: refusal.hint } : {},
-      httpStatus: refusal.httpStatus
+      httpStatus: refusal.httpStatus,
+      details: { body: refusal.body }
     },
     refusedBy: "service",
-    nothingCreated: true,
-    nothingPaid: true,
-    linkId,
-    guidance: advice ? `${REFUSAL_GUIDANCE} ${advice}` : REFUSAL_GUIDANCE
+    linkId
+  };
+  if (refusal.plain) {
+    return {
+      ...base,
+      nothingCreated: true,
+      nothingPaid: true,
+      guidance: advice ? `${REFUSAL_GUIDANCE} ${advice}` : REFUSAL_GUIDANCE
+    };
+  }
+  return {
+    ...base,
+    ...refusal.rozoPaymentId ? { rozoPaymentId: refusal.rozoPaymentId } : {},
+    guidance: EXISTING_ORDER_GUIDANCE + (refusal.rozoPaymentId ? ` Run: rozo-checkout status ${refusal.rozoPaymentId}` : "") + (advice ? ` ${advice}` : "")
   };
 }
 

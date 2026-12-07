@@ -631,8 +631,12 @@ The full list of what this refuses to do, and why, is in
   maximums and minimums, the x402 top up minimum), so a limit change on the
   service applies to installed copies at once. When quote-invoice or
   create-invoice refuses with a 4xx, the CLI shows the service's `message`
-  verbatim with its `code` and `hint`, marks the result `refusedBy: "service"`,
-  `nothingCreated: true`, and says that nothing was created or paid. `quote`
+  verbatim with its `code` and `hint`, keeps the full response in
+  `error.details.body` and marks the result `refusedBy: "service"`. Only a
+  plain refusal (400/403/422 naming no order or payment state) is marked
+  `nothingCreated: true` and says nothing was created or paid; a 409 or a
+  response about an existing order keeps its `rozoPaymentId` and says to check
+  that order before paying again. `quote`
   reports the service's current native limits (`nativeOffered[].minUsd` and
   `maxUsd`) for information only. The removed client codes are
   `NATIVE_AMOUNT_TOO_HIGH`, `NATIVE_AMOUNT_TOO_LOW`, `NATIVE_AMOUNT_UNKNOWN`,
