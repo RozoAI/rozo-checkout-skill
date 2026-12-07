@@ -39,6 +39,7 @@ import {
 } from './lib/amounts.mjs';
 import { formatRemaining } from './lib/expiry.mjs';
 import { reuseGuard } from './lib/guards.mjs';
+import { routerRefusalOf, refusalPayload } from './lib/router-refusal.mjs';
 import { assertNotBlacklisted, loadBlacklist } from './lib/blacklist.mjs';
 import { orderApprovalPlan, createOrderRecord, recordConfirmation, readState, findByLinkId } from './lib/state.mjs';
 import { SUPPORT, contactEmailFromArgs, contactEmailAttached } from './lib/support.mjs';
@@ -49,6 +50,7 @@ import {
   verifyBitrefillDestination,
   duplicateInvoicePaymentId,
   explainRouterError,
+  BITREFILL_ROUTER_HINTS,
   checkBitrefillExpiry,
   BITREFILL_MIN_PAY_WINDOW_MS,
   earliestExpiry,
@@ -133,7 +135,18 @@ async function main(argv) {
     });
   } catch (err) {
     const existing = duplicateInvoicePaymentId(err);
-    if (!existing) throw explainRouterError(err);
+    if (!existing) {
+      // A 4xx is the service refusing this order (its limits included): show
+      // its words verbatim, with our advice for that code as guidance.
+      const refusal = routerRefusalOf(err);
+      if (refusal) {
+        emit(
+          refusalPayload(refusal, { step: 'create-invoice', advice: BITREFILL_ROUTER_HINTS[refusal.code] ?? null }),
+          EXIT_ERROR,
+        );
+      }
+      throw explainRouterError(err);
+    }
     rozoPaymentId = assertRozoPaymentId(existing);
     resumed = true;
   }

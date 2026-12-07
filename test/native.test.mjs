@@ -25,10 +25,9 @@ import {
   isNativeTokenAddress,
   nativeOfferFor,
   nativeMinUsdFor,
+  nativeMaxUsdFor,
   chainFamily,
   chainName,
-  NATIVE_MAX_USD,
-  POL_MAX_USD,
 } from '../scripts/src/lib/amounts.mjs';
 import { checkExpiry, priceLockFor, settlementWatchSeconds, MINUTE } from '../scripts/src/lib/expiry.mjs';
 import { solFeePrecheck, evmGasPrecheck } from '../scripts/src/lib/gas.mjs';
@@ -163,42 +162,27 @@ test('a native coin is offered only when supportedSources lists it for this invo
   assert.equal(offer('8453', 'USDC', ALL_SOURCES).code, 'NOT_NATIVE');
 });
 
-test('native USD bounds: $12,750 cap (POL $3,500), $1 minimum for native ETH on Ethereum, quote minimum wins', () => {
-  const offer = (chainId, tokenSymbol, callerPaysUsd, nativeMinUsd) =>
-    nativeOfferFor({ chainId, tokenSymbol, supportedSources: ALL_SOURCES, nativeMinUsd, callerPaysUsd });
-  assert.equal(NATIVE_MAX_USD, 12750);
-  assert.equal(POL_MAX_USD, 3500);
-  assert.equal(offer('8453', 'ETH', '3500.01').ok, true, 'the old $3,500 cap is gone');
-  assert.equal(offer('8453', 'ETH', '12726').ok, true, '12,000 OpenRouter credits with the fee');
-  // The promised 10,000 credits: $10,605 with the fee, $10,711.05 with the 1% quote buffer too.
-  for (const [cid, sym] of [['8453', 'ETH'], ['1', 'ETH'], ['42161', 'ETH'], ['56', 'BNB'], ['900', 'SOL']]) {
-    assert.equal(offer(cid, sym, '10605').ok, true, `${sym}@${cid} 10,000 credits`);
-    assert.equal(offer(cid, sym, '10711.05').ok, true, `${sym}@${cid} 10,000 credits + buffer`);
+test('native USD limits are the service\'s: never refused locally, the quoted figures are information only', () => {
+  const offer = (chainId, tokenSymbol, callerPaysUsd, nativeMinUsd, nativeMaxUsd) =>
+    nativeOfferFor({ chainId, tokenSymbol, supportedSources: ALL_SOURCES, nativeMinUsd, nativeMaxUsd, callerPaysUsd });
+  // No amount is refused on a local copy of a limit, high or low, known or not.
+  for (const usd of ['0.01', '0.99', '3500.01', '12750.01', '99999', null, 'abc']) {
+    for (const [cid, sym] of [['8453', 'ETH'], ['1', 'ETH'], ['42161', 'ETH'], ['56', 'BNB'], ['137', 'POL'], ['900', 'SOL']]) {
+      assert.equal(offer(cid, sym, usd).ok, true, `${sym}@${cid} at ${usd}`);
+    }
   }
-  const over = offer('8453', 'ETH', '12750.01');
-  assert.match(over.reason, /up to 10,000 credits/);
-  assert.doesNotMatch(over.reason, /12,000|limited to/);
-  assert.match(offer('137', 'POL', '3500.01').reason, /POL takes invoices up to \$3,500/);
-  assert.equal(offer('8453', 'ETH', '12749.99').ok, true);
-  assert.equal(offer('8453', 'ETH', '12750').ok, true);
-  assert.equal(offer('8453', 'ETH', '12750.01').code, 'NATIVE_AMOUNT_TOO_HIGH');
-  assert.equal(offer('56', 'BNB', '12750').ok, true);
-  assert.equal(offer('900', 'SOL', '12750.01').code, 'NATIVE_AMOUNT_TOO_HIGH');
-  // POL keeps its own $3,500 cap.
-  assert.equal(offer('137', 'POL', '3500').ok, true);
-  assert.equal(offer('137', 'pol', '3500.01').code, 'NATIVE_AMOUNT_TOO_HIGH');
-  assert.match(offer('137', 'POL', '3500.01').reason, /\$3500/);
-  assert.equal(offer('1', 'ETH', '0.99').code, 'NATIVE_AMOUNT_TOO_LOW');
-  assert.equal(offer('1', 'ETH', '1').ok, true);
-  assert.equal(offer('8453', 'ETH', '0.5').ok, true);
-  // The router's own per-coin minimum overrides the fallback.
-  assert.equal(offer('900', 'SOL', '0.5', { 900: { SOL: 1 } }).code, 'NATIVE_AMOUNT_TOO_LOW');
+  // Even when the quote states its limits, the offer is not refused on them:
+  // the service enforces them at create-invoice and its answer is shown.
+  const quoted = offer('137', 'POL', '5000', { 137: { POL: 0.1 } }, { 137: { POL: 3500 } });
+  assert.equal(quoted.ok, true);
+  assert.equal(quoted.minUsd, 0.1);
+  assert.equal(quoted.maxUsd, 3500);
   assert.equal(nativeMinUsdFor('900', 'SOL', { 900: { SOL: 1 } }), 1);
-  assert.equal(nativeMinUsdFor('1', 'ETH', null), 1);
-  assert.equal(nativeMinUsdFor('8453', 'ETH', null), null);
-  // An unknown amount cannot be checked against the bounds, so it is refused.
-  assert.equal(offer('1', 'ETH', null).code, 'NATIVE_AMOUNT_UNKNOWN');
-  assert.equal(offer('8453', 'ETH', 'abc').code, 'NATIVE_AMOUNT_UNKNOWN');
+  assert.equal(nativeMaxUsdFor('900', 'SOL', { 900: { SOL: 12750 } }), 12750);
+  // No quoted figure means none is known: there is no fallback copy.
+  assert.equal(nativeMinUsdFor('1', 'ETH', null), null);
+  assert.equal(nativeMaxUsdFor('8453', 'ETH', undefined), null);
+  assert.equal(nativeMaxUsdFor('8453', 'ETH', { 8453: { ETH: 'x' } }), null);
 });
 
 // ---------------------------------------------------------------------------
@@ -640,12 +624,20 @@ async function withHttp(routes, fn) {
 
 const createArgs = (chain = '8453', token = 'ETH') => ['--url', LINK, '--chain', chain, '--token', token];
 
-test('quote reports the native coins this invoice offers, inside the bounds', async () => {
-  await withHttp([['/quote-invoice', () => json(quoteBody({ supportedSources: { 8453: ['USDC', 'ETH'], 1: ['USDC', 'USDT', 'ETH'], 900: ['USDC', 'USDT'] }, callerPays: '0.50' }))]], async () => {
+test('quote reports the native coins this invoice offers, with the service\'s limits as information', async () => {
+  await withHttp([['/quote-invoice', () => json({
+    ...quoteBody({ supportedSources: { 8453: ['USDC', 'ETH'], 1: ['USDC', 'USDT', 'ETH'], 900: ['USDC', 'USDT'] }, callerPays: '0.50' }),
+    nativeMinUsd: { 1: { ETH: 1 }, 8453: { ETH: 0.1 } },
+    nativeMaxUsd: { 1: { ETH: 12750 }, 8453: { ETH: 12750 } },
+  })]], async () => {
     const { payload, exitCode } = await capture(() => runQuote(['--url', LINK]));
     assert.equal(exitCode, 0, JSON.stringify(payload));
-    // Ethereum ETH is listed but the $1 minimum excludes it; SOL is not listed.
-    assert.deepEqual(payload.nativeOffered.map((n) => `${n.tokenSymbol}@${n.chainId}`), ['ETH@8453']);
+    // Every listed native coin is offered, Ethereum ETH below its $1 minimum
+    // included: the service, not the CLI, refuses it. SOL is not listed.
+    assert.deepEqual(payload.nativeOffered.map((n) => `${n.tokenSymbol}@${n.chainId}`).sort(), ['ETH@1', 'ETH@8453']);
+    const ethMainnet = payload.nativeOffered.find((n) => n.chainId === '1');
+    assert.equal(ethMainnet.minUsd, 1);
+    assert.equal(ethMainnet.maxUsd, 12750);
     assert.deepEqual(payload.routerSupportedSources[8453], ['USDC', 'ETH']);
   });
   await withHttp([['/quote-invoice', () => json(quoteBody({ supportedSources: { 8453: ['USDC'] } }))]], async () => {
@@ -662,14 +654,161 @@ test('create: a native coin the quote does not offer is refused before any order
     assert.equal(payload.error.code, 'NATIVE_NOT_OFFERED');
     assert.ok(!calls.some((c) => c.url.includes('/create-invoice')), 'nothing was created');
   });
-  await withHttp([['/quote-invoice', () => json(quoteBody({ callerPays: '12750.01' }))]], async (calls) => {
-    const { payload } = await capture(() => runCreateOrder(createArgs()));
-    assert.equal(payload.error.code, 'NATIVE_AMOUNT_TOO_HIGH');
-    assert.ok(!calls.some((c) => c.url.includes('/create-invoice')));
-  });
-  await withHttp([['/quote-invoice', () => json(quoteBody({ callerPays: '0.50' }))]], async () => {
-    const { payload } = await capture(() => runCreateOrder(createArgs('1', 'ETH')));
-    assert.equal(payload.error.code, 'NATIVE_AMOUNT_TOO_LOW');
+});
+
+test('create: over the native limit, the request goes to the service and its refusal is shown verbatim', async () => {
+  const message = 'Native coin payment is limited to $3500 per invoice. Pay with USDC/USDT instead.';
+  await withHttp(
+    [
+      ['/quote-invoice', () => json(quoteBody({ callerPays: '12750.01' }))],
+      ['/create-invoice', () => json({ error: message, code: 'UNSUPPORTED_SOURCE', message }, 400)],
+    ],
+    async (calls) => {
+      const { payload, exitCode } = await capture(() => runCreateOrder(createArgs()));
+      assert.equal(exitCode, 1);
+      assert.ok(calls.some((c) => c.url.includes('/create-invoice')), 'the service decided, not the CLI');
+      assert.equal(payload.step, 'create-invoice');
+      assert.equal(payload.error.code, 'UNSUPPORTED_SOURCE');
+      assert.equal(payload.error.message, message);
+      assert.equal(payload.error.httpStatus, 400);
+      assert.equal(payload.refusedBy, 'service');
+      assert.equal(payload.nothingCreated, true);
+      assert.equal(payload.nothingPaid, true);
+      assert.match(payload.guidance, /nothing was created or paid/i);
+      assert.equal(payload.rozoPaymentId, undefined, 'no order is treated as created');
+      assert.equal(payload.deposit, undefined);
+      assert.ok(!calls.some((c) => c.url.includes('/payments/')), 'no order was read');
+    },
+  );
+  // Below a minimum, same: the service's answer, not a local copy.
+  const low = 'Minimum for ETH payins on chain 1 is $1';
+  await withHttp(
+    [
+      ['/quote-invoice', () => json(quoteBody({ callerPays: '0.50' }))],
+      ['/create-invoice', () => json({ code: 'amountTooLow', message: low }, 400)],
+    ],
+    async () => {
+      const { payload } = await capture(() => runCreateOrder(createArgs('1', 'ETH')));
+      assert.equal(payload.error.code, 'amountTooLow');
+      assert.equal(payload.error.message, low);
+      assert.equal(payload.nothingCreated, true);
+    },
+  );
+});
+
+test('create: a per-order cap refusal keeps the service\'s code, message and hint', async () => {
+  const body = {
+    error: 'This invoice is above the per-order limit. Nothing was created or paid.',
+    code: 'FUNDER_TIER_REFUSED',
+    hint: 'over_order_cap',
+    message: 'This invoice is above the per-order limit. Nothing was created or paid.',
+  };
+  await withHttp(
+    [
+      ['/quote-invoice', () => json(quoteBody({ callerPays: '20000' }))],
+      ['/create-invoice', () => json(body, 400)],
+    ],
+    async (calls) => {
+      const { payload, exitCode } = await capture(() => runCreateOrder(['--url', LINK, '--chain', '8453', '--token', 'USDC']));
+      assert.equal(exitCode, 1);
+      assert.equal(payload.error.code, 'FUNDER_TIER_REFUSED');
+      assert.equal(payload.error.message, body.message);
+      assert.equal(payload.error.hint, 'over_order_cap');
+      assert.equal(payload.nothingCreated, true);
+      assert.equal(payload.rozoPaymentId, undefined);
+      assert.ok(!calls.some((c) => c.url.includes('/payments/')));
+    },
+  );
+});
+
+test('create: a 409 about an existing order keeps its id, status and body and never says nothing was paid', async () => {
+  const body = {
+    code: 'ORDER_ALREADY_ACTIVE',
+    message: 'An order for this link is already past awaiting payment.',
+    rozoPaymentId: ID,
+    status: 'payment_started',
+  };
+  await withHttp(
+    [
+      ['/quote-invoice', () => json(quoteBody())],
+      ['/create-invoice', () => json(body, 409)],
+    ],
+    async (calls) => {
+      const { payload, exitCode } = await capture(() => runCreateOrder(createArgs()));
+      assert.equal(exitCode, 1);
+      assert.equal(payload.error.code, 'ORDER_ALREADY_ACTIVE');
+      assert.equal(payload.error.message, body.message);
+      assert.equal(payload.error.httpStatus, 409);
+      assert.deepEqual(payload.error.details.body, body, 'the full body is kept');
+      assert.equal(payload.rozoPaymentId, ID, 'the order id needed to recover is kept');
+      assert.equal(payload.nothingCreated, undefined);
+      assert.equal(payload.nothingPaid, undefined);
+      assert.doesNotMatch(payload.guidance, /nothing was (created or )?paid/i);
+      assert.match(payload.guidance, /Check the existing order before paying again/);
+      assert.ok(!calls.some((c) => c.url.includes('/payments/')));
+    },
+  );
+  // A 400 whose body names an existing order is not plain either.
+  await withHttp(
+    [
+      ['/quote-invoice', () => json(quoteBody())],
+      ['/create-invoice', () => json({ code: 'PAYMENT_EXPIRED', message: 'expired', retryable: true, existing: { rozoPaymentId: ID } }, 400)],
+    ],
+    async () => {
+      const { payload } = await capture(() => runCreateOrder(createArgs()));
+      assert.equal(payload.nothingPaid, undefined);
+      assert.equal(payload.rozoPaymentId, ID);
+      assert.equal(payload.error.details.body.retryable, true);
+    },
+  );
+  // A 4xx with an unreadable body: we cannot tell, so no "nothing paid" claim.
+  await withHttp(
+    [
+      ['/quote-invoice', () => json(quoteBody())],
+      ['/create-invoice', () => new Response('<html>bad request</html>', { status: 400, headers: { 'content-type': 'text/html' } })],
+    ],
+    async () => {
+      const { payload } = await capture(() => runCreateOrder(createArgs()));
+      assert.equal(payload.nothingPaid, undefined);
+    },
+  );
+});
+
+test('create: a plain over-limit refusal keeps the full body next to the verbatim message', async () => {
+  const body = { error: 'Native coin payment is limited to $3500 per invoice. Pay with USDC/USDT instead.', code: 'UNSUPPORTED_SOURCE', message: 'Native coin payment is limited to $3500 per invoice. Pay with USDC/USDT instead.', normalized_input: { url: LINK }, link_id_detected: LINK_ID };
+  await withHttp(
+    [
+      ['/quote-invoice', () => json(quoteBody({ callerPays: '20000' }))],
+      ['/create-invoice', () => json(body, 400)],
+    ],
+    async () => {
+      const { payload } = await capture(() => runCreateOrder(createArgs()));
+      assert.equal(payload.error.message, body.message);
+      assert.equal(payload.error.details.body.code, 'UNSUPPORTED_SOURCE');
+      assert.equal(payload.nothingCreated, true);
+      assert.equal(payload.nothingPaid, true);
+    },
+  );
+});
+
+test('quote: a 4xx from quote-invoice is shown as the service worded it', async () => {
+  await withHttp(
+    [['/quote-invoice', () => json({ code: 'INVOICE_UNSUPPORTED', message: 'This invoice cannot be paid here.', hint: 'merchant' }, 400)]],
+    async () => {
+      const { payload, exitCode } = await capture(() => runQuote(['--url', LINK]));
+      assert.equal(exitCode, 1);
+      assert.equal(payload.step, 'quote');
+      assert.equal(payload.error.code, 'INVOICE_UNSUPPORTED');
+      assert.equal(payload.error.message, 'This invoice cannot be paid here.');
+      assert.equal(payload.error.hint, 'merchant');
+      assert.equal(payload.nothingCreated, true);
+    },
+  );
+  // A rate limit is not a refusal of the order: it keeps its ordinary path.
+  await withHttp([['/quote-invoice', () => json({ code: 'RATE_LIMITED', message: 'slow down', retryAfterSeconds: 999 }, 429)]], async () => {
+    const { payload } = await capture(() => runQuote(['--url', LINK]));
+    assert.equal(payload.error.code, 'RATE_LIMITED');
+    assert.equal(payload.refusedBy, undefined);
   });
 });
 

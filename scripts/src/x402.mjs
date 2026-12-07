@@ -41,7 +41,6 @@ import {
   formatUsdc,
   resolveTopupPreset,
   maskKey,
-  TOPUP_MIN_USD,
 } from './lib/x402.mjs';
 import { ATTRIBUTION_CLIENT } from './lib/api.mjs';
 import { validateDepositInstructions } from './lib/guards.mjs';
@@ -198,9 +197,12 @@ export async function runTopup({ amountUsd, coin }, { fetchImpl, blacklist } = {
   if (!/^\d+(\.\d{1,2})?$/.test(String(amountUsd ?? '').trim()) || !Number.isFinite(usd)) {
     throw new SkillError('BAD_VALUE', `"${amountUsd}" is not a USD amount like 20 or 20.50.`);
   }
-  if (usd < TOPUP_MIN_USD) {
-    throw new SkillError('BAD_VALUE', `Minimum topup is $${TOPUP_MIN_USD}.`);
+  if (!(usd > 0)) {
+    throw new SkillError('BAD_VALUE', 'The topup amount must be more than $0.');
   }
+  // The topup range (minimum and maximum) is the service's: POST /topup
+  // refuses an amount outside it before any deposit exists, and that message
+  // is shown verbatim.
   const preset = resolveTopupPreset(coin);
 
   let found = readAgentKey();

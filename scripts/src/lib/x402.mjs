@@ -338,7 +338,6 @@ export const TOPUP_STABLE_ONLY =
   'x402 top ups accept USDC and USDT only. Holding a native coin or sats? Use them to top up OpenRouter with: ' +
   'rozo-checkout pay <openrouter-payment-link> --with btc-lightning (sats), or https://checkout.rozo.ai (native coins).';
 
-export const TOPUP_MIN_USD = 5;
 
 export function resolveTopupPreset(value) {
   const key = String(value ?? '').trim().toLowerCase();

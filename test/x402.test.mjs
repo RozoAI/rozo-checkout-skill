@@ -584,10 +584,24 @@ test('topup: creates a key once (0600 file), then sends {amount, token, chain} w
   fs.rmSync(keyPath(), { force: true });
 });
 
-test('topup: below minimum and malformed amounts refused locally', async () => {
-  await assert.rejects(flows.runTopup({ amountUsd: '4.99', coin: 'usdt-solana' }), (e) => e.code === 'BAD_VALUE');
+test('topup: malformed and zero amounts refused locally', async () => {
   await assert.rejects(flows.runTopup({ amountUsd: '1e2', coin: 'usdt-solana' }), (e) => e.code === 'BAD_VALUE');
+  await assert.rejects(flows.runTopup({ amountUsd: '0', coin: 'usdt-solana' }), (e) => e.code === 'BAD_VALUE');
 });
+
+test('topup: the range is the service\'s; its refusal message reaches the user verbatim', withKey(async () => {
+  resetServer();
+  const message = 'Top-up must be between $5 and $500.';
+  state.routes['POST /v1/x402/topup'] = {
+    status: 400,
+    body: { ok: false, code: 'X402_TOPUP_AMOUNT_OUT_OF_RANGE', error: { code: 'X402_TOPUP_AMOUNT_OUT_OF_RANGE', message } },
+  };
+  await assert.rejects(
+    flows.runTopup({ amountUsd: '4.99', coin: 'usdt-solana' }),
+    (e) => e.code === 'X402_TOPUP_AMOUNT_OUT_OF_RANGE' && e.message === message,
+  );
+  assert.ok(state.calls.some((c) => c.key === 'POST /v1/x402/topup'), 'the request went to the service');
+}));
 
 test('topup: a blacklisted deposit address from the server is refused', withKey(async () => {
   resetServer();

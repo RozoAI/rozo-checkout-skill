@@ -21,13 +21,10 @@ export const ZEC_SYMBOL = 'ZEC';
 export const ZEC_SOURCE_META_KEY = 'ZEC@9133';
 /** Both quote-invoice and create-invoice must carry this opt-in. */
 export const ZEC_BETA_PARAM = 'zec,zec_shielded';
-/**
- * Beta limit per payment (router ZEC_SHIELDED_MAX_USD; was $1,200 before
- * 2026-12-07). The quote does not report this cap, so it is kept here.
- */
-export const ZEC_SHIELDED_MAX_USD = 3500;
-/** Router minimum for a ZEC pay-in. */
-export const ZEC_MIN_USD = 5;
+// Per-order limits (minimum and maximum) are NOT copied here. The service sets
+// them and refuses an order outside them at create-invoice, before anything is
+// created or paid; the CLI shows that refusal verbatim (router-refusal.mjs).
+// A copy here went stale every time the service changed its limit.
 /** Confirmations the custody rail waits for before it advances the merchant. */
 export const ZEC_TWO_CONF_FROM_USD = 110;
 export const ZEC_PAYIN_STATES = new Set(['awaiting', 'seen', 'confirming', 'eligible', 'expired', 'reorged']);
@@ -52,8 +49,9 @@ export function zecRequiredConfirmations(usd) {
 
 /**
  * Is a shielded ZEC order on offer for this invoice? Needs the router to list
- * ZEC for this invoice, to flag shielded as available, and the invoice to sit
- * inside the beta bounds. Nothing is assumed when a field is missing.
+ * ZEC for this invoice and to flag shielded as available. Nothing is assumed
+ * when a field is missing. The amount is not checked against any limit here:
+ * the service owns its per-order limits and refuses at create-invoice.
  *
  * @returns {{ok:boolean, code:string|null, reason:string|null, requiredConfirmations:number|null}}
  */
@@ -78,31 +76,8 @@ export function zecShieldedOfferFor({ supportedSources, sourceMeta, callerPaysUs
     };
   }
   const usd = Number(callerPaysUsd);
-  if (!Number.isFinite(usd) || usd <= 0) {
-    return {
-      ok: false,
-      code: 'ZEC_AMOUNT_UNKNOWN',
-      reason: 'The quote carries no USD amount, so the shielded ZEC limits cannot be checked. Pay with USDC or USDT instead.',
-      requiredConfirmations: null,
-    };
-  }
-  if (usd > ZEC_SHIELDED_MAX_USD) {
-    return {
-      ok: false,
-      code: 'ZEC_AMOUNT_TOO_HIGH',
-      reason: `Shielded ZEC is limited to $${ZEC_SHIELDED_MAX_USD} per payment during the beta; this invoice is $${usd}. Pay with USDC or USDT instead.`,
-      requiredConfirmations: null,
-    };
-  }
-  if (usd < ZEC_MIN_USD) {
-    return {
-      ok: false,
-      code: 'ZEC_AMOUNT_TOO_LOW',
-      reason: `ZEC payments need an invoice of at least $${ZEC_MIN_USD}; this one is $${usd}. Pay with another coin.`,
-      requiredConfirmations: null,
-    };
-  }
-  return { ok: true, code: null, reason: null, requiredConfirmations: zecRequiredConfirmations(usd) };
+  const known = Number.isFinite(usd) && usd > 0;
+  return { ok: true, code: null, reason: null, requiredConfirmations: known ? zecRequiredConfirmations(usd) : null };
 }
 
 /** The `source.zec` block of a live payment, validated field by field, or null. */
@@ -215,6 +190,5 @@ export function zecDepositWarnings({ requiredConfirmations }) {
     'Underpayments are not refunded automatically: a short payment is held for support, not credited.',
     `Scan the payment URI (QR content) with a shielded wallet such as Zashi; it carries the address, the amount and the order memo. Do not edit any of them.`,
     `The merchant is paid after ${requiredConfirmations ?? 1} confirmation${requiredConfirmations === 2 ? 's' : ''} (about 75 seconds each).`,
-    `Beta: up to $${ZEC_SHIELDED_MAX_USD} per payment.`,
   ];
 }

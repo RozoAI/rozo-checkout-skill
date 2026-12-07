@@ -22,7 +22,9 @@
  *      and the source must match what was asked for
  *                                     -> ORDER_ALREADY_FUNDED / REUSED_SOURCE_MISMATCH
  *   1b. native coins only: the quote must offer the coin for this invoice
- *      and the invoice must sit inside the native USD bounds   -> NATIVE_*
+ *                                                             -> NATIVE_NOT_OFFERED
+ *      (per-order USD limits are the service's: create-invoice refuses
+ *      outside them and its message is shown verbatim, see router-refusal.mjs)
  *   6. expiry margins on min(intent expiry, Coinbase expiry), and for a
  *      native coin also its price lock (quoteExpiresAt)  -> EXPIRY_MARGIN / QUOTE_*
  *   7. blacklist check on the deposit address                 -> BLACKLIST_HIT
@@ -70,6 +72,7 @@ import {
 import { assertNotBlacklisted, loadBlacklist } from './lib/blacklist.mjs';
 import { orderApprovalPlan, createOrderRecord, recordConfirmation, readState } from './lib/state.mjs';
 import { SUPPORT, contactEmailFromArgs, contactEmailAttached } from './lib/support.mjs';
+import { routerRefusalOf, refusalPayload } from './lib/router-refusal.mjs';
 
 function confirmTier(usdAmount) {
   const usd = Number(usdAmount);
@@ -130,7 +133,14 @@ async function main(argv) {
 
   // --- 1. fresh quote -----------------------------------------------------
   const utmSource = typeof args['utm-source'] === 'string' ? args['utm-source'] : undefined;
-  const quote = await quoteInvoice({ url: String(url), beta, utmSource });
+  let quote;
+  try {
+    quote = await quoteInvoice({ url: String(url), beta, utmSource });
+  } catch (err) {
+    const refusal = routerRefusalOf(err);
+    if (!refusal) throw err;
+    emit(refusalPayload(refusal, { step: 'quote', linkId: parsedLinkId }), EXIT_ERROR);
+  }
   const snapshot = snapshotFromQuote(quote);
   const quoteReceipt = quote?.quoteReceipt ?? null;
 
@@ -150,8 +160,9 @@ async function main(argv) {
     );
   }
 
-  // --- 1b. native coin: offered for THIS invoice, inside the USD bounds ----
-  // Checked before create, so a refusal leaves nothing behind.
+  // --- 1b. native coin: offered for THIS invoice ----------------------------
+  // Checked before create, so a refusal leaves nothing behind. Per-order USD
+  // limits are the service's: create-invoice refuses outside them (step 2).
   const native = isNativeSource(chainId, tokenSymbol);
   if (native) {
     const offer = nativeOfferFor({
@@ -159,7 +170,7 @@ async function main(argv) {
       tokenSymbol,
       supportedSources: quote?.supportedSources,
       nativeMinUsd: quote?.nativeMinUsd,
-      callerPaysUsd: snapshot.callerPays ?? snapshot.original,
+      nativeMaxUsd: quote?.nativeMaxUsd,
     });
     if (!offer.ok) {
       emit(
@@ -175,7 +186,7 @@ async function main(argv) {
     }
   }
 
-  // --- 1c. shielded ZEC: offered for THIS invoice, inside the beta bounds ---
+  // --- 1c. shielded ZEC: offered for THIS invoice (limits: the service's) ---
   let zecOffer = null;
   if (zec) {
     zecOffer = zecShieldedOfferFor({
@@ -198,14 +209,23 @@ async function main(argv) {
   }
 
   // --- 2. create ----------------------------------------------------------
-  const created = await createInvoice({
-    url: String(url),
-    source: requested,
-    quoteReceipt,
-    beta,
-    utmSource,
-    email,
-  });
+  // The service enforces its per-order limits here. A 4xx refusal is shown
+  // as the service worded it; that request created nothing and nothing moved.
+  let created;
+  try {
+    created = await createInvoice({
+      url: String(url),
+      source: requested,
+      quoteReceipt,
+      beta,
+      utmSource,
+      email,
+    });
+  } catch (err) {
+    const refusal = routerRefusalOf(err);
+    if (!refusal) throw err;
+    emit(refusalPayload(refusal, { step: 'create-invoice', linkId: snapshot.linkId ?? parsedLinkId }), EXIT_ERROR);
+  }
   if (!created?.rozoPaymentId) {
     throw new SkillError('CREATE_FAILED', 'create-invoice returned no rozoPaymentId.', {
       response: created,
