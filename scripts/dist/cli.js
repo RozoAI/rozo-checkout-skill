@@ -1826,10 +1826,10 @@ function aexists(instance, checkFinished = true) {
   if (checkFinished && instance.finished)
     throw new Error("Hash#digest() has already been called");
 }
-function aoutput(out2, instance) {
-  abytes(out2);
+function aoutput(out3, instance) {
+  abytes(out3);
   const min = instance.outputLen;
-  if (out2.length < min) {
+  if (out3.length < min) {
     throw new Error("digestInto() expects output buffer of length at least " + min);
   }
 }
@@ -2038,38 +2038,38 @@ var init_sha3 = __esm({
         state[blockLen - 1] ^= 128;
         this.keccak();
       }
-      writeInto(out2) {
+      writeInto(out3) {
         aexists(this, false);
-        abytes(out2);
+        abytes(out3);
         this.finish();
         const bufferOut = this.state;
         const { blockLen } = this;
-        for (let pos = 0, len = out2.length; pos < len; ) {
+        for (let pos = 0, len = out3.length; pos < len; ) {
           if (this.posOut >= blockLen)
             this.keccak();
           const take = Math.min(blockLen - this.posOut, len - pos);
-          out2.set(bufferOut.subarray(this.posOut, this.posOut + take), pos);
+          out3.set(bufferOut.subarray(this.posOut, this.posOut + take), pos);
           this.posOut += take;
           pos += take;
         }
-        return out2;
+        return out3;
       }
-      xofInto(out2) {
+      xofInto(out3) {
         if (!this.enableXOF)
           throw new Error("XOF is not possible for this instance");
-        return this.writeInto(out2);
+        return this.writeInto(out3);
       }
       xof(bytes) {
         anumber(bytes);
         return this.xofInto(new Uint8Array(bytes));
       }
-      digestInto(out2) {
-        aoutput(out2, this);
+      digestInto(out3) {
+        aoutput(out3, this);
         if (this.finished)
           throw new Error("digest() was already called");
-        this.writeInto(out2);
+        this.writeInto(out3);
         this.destroy();
-        return out2;
+        return out3;
       }
       digest() {
         return this.digestInto(new Uint8Array(this.outputLen));
@@ -3462,18 +3462,18 @@ function from(value, decimals = 0) {
   return BigInt(`${negative ? "-" : ""}${integer}${fraction}`);
 }
 function carry(digits) {
-  const out2 = digits.split("");
-  let i = out2.length - 1;
+  const out3 = digits.split("");
+  let i = out3.length - 1;
   while (i >= 0) {
-    const d = Number.parseInt(out2[i], 10) + 1;
+    const d = Number.parseInt(out3[i], 10) + 1;
     if (d < 10) {
-      out2[i] = String(d);
-      return out2.join("");
+      out3[i] = String(d);
+      return out3.join("");
     }
-    out2[i] = "0";
+    out3[i] = "0";
     i--;
   }
-  return `1${out2.join("")}`;
+  return `1${out3.join("")}`;
 }
 function fromGwei(gwei, unit = "wei") {
   return from(gwei, exponents.gwei - exponents[unit]);
@@ -4592,11 +4592,11 @@ function setBigUint64(view, byteOffset, value, isLE2) {
   view.setUint32(byteOffset + h, wh, isLE2);
   view.setUint32(byteOffset + l, wl, isLE2);
 }
-function Chi(a, b, c2) {
-  return a & b ^ ~a & c2;
+function Chi(a, b, c3) {
+  return a & b ^ ~a & c3;
 }
-function Maj(a, b, c2) {
-  return a & b ^ a & c2 ^ b & c2;
+function Maj(a, b, c3) {
+  return a & b ^ a & c3 ^ b & c3;
 }
 var HashMD, SHA256_IV;
 var init_md = __esm({
@@ -4642,9 +4642,9 @@ var init_md = __esm({
         this.roundClean();
         return this;
       }
-      digestInto(out2) {
+      digestInto(out3) {
         aexists(this);
-        aoutput(out2, this);
+        aoutput(out3, this);
         this.finished = true;
         const { buffer: buffer2, view, blockLen, isLE: isLE2 } = this;
         let { pos } = this;
@@ -4658,7 +4658,7 @@ var init_md = __esm({
           buffer2[i] = 0;
         setBigUint64(view, blockLen - 8, BigInt(this.length * 8), isLE2);
         this.process(view, 0);
-        const oview = createView(out2);
+        const oview = createView(out3);
         const len = this.outputLen;
         if (len % 4)
           throw new Error("_sha2: outputLen should be aligned to 32bit");
@@ -4886,19 +4886,19 @@ var init_hmac = __esm({
         this.iHash.update(buf);
         return this;
       }
-      digestInto(out2) {
+      digestInto(out3) {
         aexists(this);
-        abytes(out2, this.outputLen);
+        abytes(out3, this.outputLen);
         this.finished = true;
-        this.iHash.digestInto(out2);
-        this.oHash.update(out2);
-        this.oHash.digestInto(out2);
+        this.iHash.digestInto(out3);
+        this.oHash.update(out3);
+        this.oHash.digestInto(out3);
         this.destroy();
       }
       digest() {
-        const out2 = new Uint8Array(this.oHash.outputLen);
-        this.digestInto(out2);
-        return out2;
+        const out3 = new Uint8Array(this.oHash.outputLen);
+        this.digestInto(out3);
+        return out3;
       }
       _cloneInto(to) {
         to || (to = Object.create(Object.getPrototypeOf(this), {}));
@@ -5079,14 +5079,14 @@ function createHmacDrbg(hashLen, qByteLen, hmacFn) {
     if (i++ >= 1e3)
       throw new Error("drbg: tried 1000 values");
     let len = 0;
-    const out2 = [];
+    const out3 = [];
     while (len < qByteLen) {
       v = h();
       const sl = v.slice();
-      out2.push(sl);
+      out3.push(sl);
       len += v.length;
     }
-    return concatBytes3(...out2);
+    return concatBytes3(...out3);
   };
   const genUntil = (seed, pred) => {
     reset();
@@ -5231,7 +5231,7 @@ function tonelliShanks(P) {
     if (FpLegendre(Fp, n) !== 1)
       throw new Error("Cannot find square root");
     let M = S;
-    let c2 = Fp.mul(Fp.ONE, cc);
+    let c3 = Fp.mul(Fp.ONE, cc);
     let t = Fp.pow(n, Q);
     let R = Fp.pow(n, Q1div2);
     while (!Fp.eql(t, Fp.ONE)) {
@@ -5246,10 +5246,10 @@ function tonelliShanks(P) {
           throw new Error("Cannot find square root");
       }
       const exponent = _1n3 << BigInt(M - i - 1);
-      const b = Fp.pow(c2, exponent);
+      const b = Fp.pow(c3, exponent);
       M = i;
-      c2 = Fp.sqr(b);
-      t = Fp.mul(t, c2);
+      c3 = Fp.sqr(b);
+      t = Fp.mul(t, c3);
       R = Fp.mul(R, b);
     }
     return R;
@@ -5378,7 +5378,7 @@ function Field(ORDER, bitLen3, isLE2 = false, redef = {}) {
     invertBatch: (lst) => FpInvertBatch(f, lst),
     // We can't move this out because Fp6, Fp12 implement it
     // and it's unclear what to return in there.
-    cmov: (a, b, c2) => c2 ? b : a
+    cmov: (a, b, c3) => c3 ? b : a
   });
   return Object.freeze(f);
 }
@@ -5470,11 +5470,11 @@ function calcOffsets(n, window2, wOpts) {
   const offsetF = offsetStart;
   return { nextN, offset, isZero, isNeg, isNegF, offsetF };
 }
-function validateMSMPoints(points, c2) {
+function validateMSMPoints(points, c3) {
   if (!Array.isArray(points))
     throw new Error("array expected");
   points.forEach((p, i) => {
-    if (!(p instanceof c2))
+    if (!(p instanceof c3))
       throw new Error("invalid point at index " + i);
   });
 }
@@ -5489,14 +5489,14 @@ function validateMSMScalars(scalars, field) {
 function getW(P) {
   return pointWindowSizes.get(P) || 1;
 }
-function wNAF(c2, bits) {
+function wNAF(c3, bits) {
   return {
     constTimeNegate,
     hasPrecomputes(elm) {
       return getW(elm) !== 1;
     },
     // non-const time multiplication ladder
-    unsafeLadder(elm, n, p = c2.ZERO) {
+    unsafeLadder(elm, n, p = c3.ZERO) {
       let d = elm;
       while (n > _0n4) {
         if (n & _1n4)
@@ -5542,8 +5542,8 @@ function wNAF(c2, bits) {
      * @returns real and fake (for const-time) points
      */
     wNAF(W, precomputes, n) {
-      let p = c2.ZERO;
-      let f = c2.BASE;
+      let p = c3.ZERO;
+      let f = c3.BASE;
       const wo = calcWOpts(W, bits);
       for (let window2 = 0; window2 < wo.windows; window2++) {
         const { nextN, offset, isZero, isNeg, isNegF, offsetF } = calcOffsets(n, window2, wo);
@@ -5564,7 +5564,7 @@ function wNAF(c2, bits) {
      * @param acc accumulator point to add result of multiplication
      * @returns point
      */
-    wNAFUnsafe(W, precomputes, n, acc = c2.ZERO) {
+    wNAFUnsafe(W, precomputes, n, acc = c3.ZERO) {
       const wo = calcWOpts(W, bits);
       for (let window2 = 0; window2 < wo.windows; window2++) {
         if (n === _0n4)
@@ -5609,14 +5609,14 @@ function wNAF(c2, bits) {
     }
   };
 }
-function pippenger(c2, fieldN, points, scalars) {
-  validateMSMPoints(points, c2);
+function pippenger(c3, fieldN, points, scalars) {
+  validateMSMPoints(points, c3);
   validateMSMScalars(scalars, fieldN);
   const plength = points.length;
   const slength = scalars.length;
   if (plength !== slength)
     throw new Error("arrays of points and scalars must have equal length");
-  const zero = c2.ZERO;
+  const zero = c3.ZERO;
   const wbits = bitLen(BigInt(plength));
   let windowSize = 1;
   if (wbits > 12)
@@ -6460,12 +6460,12 @@ function SWUFpSqrtRatio(Fp, Z) {
   const c1 = l;
   const _2n_pow_c1_1 = _2n3 << c1 - _1n5 - _1n5;
   const _2n_pow_c1 = _2n_pow_c1_1 * _2n3;
-  const c2 = (q - _1n5) / _2n_pow_c1;
-  const c3 = (c2 - _1n5) / _2n3;
+  const c22 = (q - _1n5) / _2n_pow_c1;
+  const c3 = (c22 - _1n5) / _2n3;
   const c4 = _2n_pow_c1 - _1n5;
   const c5 = _2n_pow_c1_1;
-  const c6 = Fp.pow(Z, c2);
-  const c7 = Fp.pow(Z, (c2 + _1n5) / _2n3);
+  const c6 = Fp.pow(Z, c22);
+  const c7 = Fp.pow(Z, (c22 + _1n5) / _2n3);
   let sqrtRatio = (u, v) => {
     let tv1 = c6;
     let tv2 = Fp.pow(v, c4);
@@ -6498,14 +6498,14 @@ function SWUFpSqrtRatio(Fp, Z) {
   };
   if (Fp.ORDER % _4n2 === _3n2) {
     const c12 = (Fp.ORDER - _3n2) / _4n2;
-    const c22 = Fp.sqrt(Fp.neg(Z));
+    const c23 = Fp.sqrt(Fp.neg(Z));
     sqrtRatio = (u, v) => {
       let tv1 = Fp.sqr(v);
       const tv2 = Fp.mul(u, v);
       tv1 = Fp.mul(tv1, tv2);
       let y1 = Fp.pow(tv1, c12);
       y1 = Fp.mul(y1, tv2);
-      const y2 = Fp.mul(y1, c22);
+      const y2 = Fp.mul(y1, c23);
       const tv3 = Fp.mul(Fp.sqr(y1), v);
       const isQR = Fp.eql(tv3, u);
       let y = Fp.cmov(y2, y1, isQR);
@@ -6880,7 +6880,7 @@ function sqrtMod(y) {
 function taggedHash(tag, ...messages) {
   let tagP = TAGGED_HASH_PREFIXES[tag];
   if (tagP === void 0) {
-    const tagH = sha256(Uint8Array.from(tag, (c2) => c2.charCodeAt(0)));
+    const tagH = sha256(Uint8Array.from(tag, (c3) => c3.charCodeAt(0)));
     tagP = concatBytes3(tagH, tagH);
     TAGGED_HASH_PREFIXES[tag] = tagP;
   }
@@ -6895,8 +6895,8 @@ function schnorrGetExtPubKey(priv) {
 function lift_x(x) {
   aInRange("x", x, _1n6, secp256k1P);
   const xx = modP(x * x);
-  const c2 = modP(xx * x + BigInt(7));
-  let y = sqrtMod(c2);
+  const c3 = modP(xx * x + BigInt(7));
+  let y = sqrtMod(c3);
   if (y % _2n4 !== _0n6)
     y = modP(-y);
   const p = new Point(x, y, _1n6);
@@ -6986,9 +6986,9 @@ var init_secp256k1 = __esm({
           const b2 = a1;
           const POW_2_128 = BigInt("0x100000000000000000000000000000000");
           const c1 = divNearest(b2 * k, n);
-          const c2 = divNearest(-b1 * k, n);
-          let k1 = mod(k - c1 * a1 - c2 * a2, n);
-          let k2 = mod(-c1 * b1 - c2 * b2, n);
+          const c22 = divNearest(-b1 * k, n);
+          let k1 = mod(k - c1 * a1 - c22 * a2, n);
+          let k2 = mod(-c1 * b1 - c22 * b2, n);
           const k1neg = k1 > POW_2_128;
           const k2neg = k2 > POW_2_128;
           if (k1neg)
@@ -7807,14 +7807,14 @@ function createHmacDrbg2(hashLen, qByteLen, hmacFn) {
     if (i++ >= 1e3)
       throw new Error("drbg: tried 1000 values");
     let len = 0;
-    const out2 = [];
+    const out3 = [];
     while (len < qByteLen) {
       v = h();
       const sl = v.slice();
-      out2.push(sl);
+      out3.push(sl);
       len += v.length;
     }
-    return concatBytes4(...out2);
+    return concatBytes4(...out3);
   };
   const genUntil = (seed, pred) => {
     reset();
@@ -10079,10 +10079,10 @@ var require_utils = __commonJS({
       if (checkFinished && instance.finished)
         throw new Error("Hash#digest() has already been called");
     }
-    function aoutput2(out2, instance) {
-      abytes4(out2);
+    function aoutput2(out3, instance) {
+      abytes4(out3);
       const min = instance.outputLen;
-      if (out2.length < min) {
+      if (out3.length < min) {
         throw new Error("digestInto() expects output buffer of length at least " + min);
       }
     }
@@ -10284,11 +10284,11 @@ var require_md = __commonJS({
       view.setUint32(byteOffset + h, wh, isLE2);
       view.setUint32(byteOffset + l, wl, isLE2);
     }
-    function Chi2(a, b, c2) {
-      return a & b ^ ~a & c2;
+    function Chi2(a, b, c3) {
+      return a & b ^ ~a & c3;
     }
-    function Maj2(a, b, c2) {
-      return a & b ^ a & c2 ^ b & c2;
+    function Maj2(a, b, c3) {
+      return a & b ^ a & c3 ^ b & c3;
     }
     var HashMD2 = class extends utils_ts_1.Hash {
       constructor(blockLen, outputLen, padOffset, isLE2) {
@@ -10330,9 +10330,9 @@ var require_md = __commonJS({
         this.roundClean();
         return this;
       }
-      digestInto(out2) {
+      digestInto(out3) {
         (0, utils_ts_1.aexists)(this);
-        (0, utils_ts_1.aoutput)(out2, this);
+        (0, utils_ts_1.aoutput)(out3, this);
         this.finished = true;
         const { buffer: buffer2, view, blockLen, isLE: isLE2 } = this;
         let { pos } = this;
@@ -10346,7 +10346,7 @@ var require_md = __commonJS({
           buffer2[i] = 0;
         setBigUint642(view, blockLen - 8, BigInt(this.length * 8), isLE2);
         this.process(view, 0);
-        const oview = (0, utils_ts_1.createView)(out2);
+        const oview = (0, utils_ts_1.createView)(out3);
         const len = this.outputLen;
         if (len % 4)
           throw new Error("_sha2: outputLen should be aligned to 32bit");
@@ -11145,9 +11145,9 @@ var require_utils2 = __commonJS({
       return Uint8Array.from(bytes);
     }
     function asciiToBytes(ascii) {
-      return Uint8Array.from(ascii, (c2, i) => {
-        const charCode = c2.charCodeAt(0);
-        if (c2.length !== 1 || charCode > 127) {
+      return Uint8Array.from(ascii, (c3, i) => {
+        const charCode = c3.charCodeAt(0);
+        if (c3.length !== 1 || charCode > 127) {
           throw new Error(`string contains non-ASCII character "${ascii[i]}" with code ${charCode} at position ${i}`);
         }
         return charCode;
@@ -11205,14 +11205,14 @@ var require_utils2 = __commonJS({
         if (i++ >= 1e3)
           throw new Error("drbg: tried 1000 values");
         let len = 0;
-        const out2 = [];
+        const out3 = [];
         while (len < qByteLen) {
           v = h();
           const sl = v.slice();
-          out2.push(sl);
+          out3.push(sl);
           len += v.length;
         }
-        return (0, utils_js_1.concatBytes)(...out2);
+        return (0, utils_js_1.concatBytes)(...out3);
       };
       const genUntil = (seed, pred) => {
         reset();
@@ -11385,13 +11385,13 @@ var require_modular = __commonJS({
       const Fp_ = Field3(P);
       const tn = tonelliShanks3(P);
       const c1 = tn(Fp_, Fp_.neg(Fp_.ONE));
-      const c2 = tn(Fp_, c1);
+      const c22 = tn(Fp_, c1);
       const c3 = tn(Fp_, Fp_.neg(c1));
       const c4 = (P + _7n2) / _16n;
       return (Fp, n) => {
         let tv1 = Fp.pow(n, c4);
         let tv2 = Fp.mul(tv1, c1);
-        const tv3 = Fp.mul(tv1, c2);
+        const tv3 = Fp.mul(tv1, c22);
         const tv4 = Fp.mul(tv1, c3);
         const e1 = Fp.eql(Fp.sqr(tv2), n);
         const e2 = Fp.eql(Fp.sqr(tv3), n);
@@ -11428,7 +11428,7 @@ var require_modular = __commonJS({
         if (FpLegendre3(Fp, n) !== 1)
           throw new Error("Cannot find square root");
         let M = S;
-        let c2 = Fp.mul(Fp.ONE, cc);
+        let c3 = Fp.mul(Fp.ONE, cc);
         let t = Fp.pow(n, Q);
         let R = Fp.pow(n, Q1div2);
         while (!Fp.eql(t, Fp.ONE)) {
@@ -11443,10 +11443,10 @@ var require_modular = __commonJS({
               throw new Error("Cannot find square root");
           }
           const exponent = _1n12 << BigInt(M - i - 1);
-          const b = Fp.pow(c2, exponent);
+          const b = Fp.pow(c3, exponent);
           M = i;
-          c2 = Fp.sqr(b);
-          t = Fp.mul(t, c2);
+          c3 = Fp.sqr(b);
+          t = Fp.mul(t, c3);
           R = Fp.mul(R, b);
         }
         return R;
@@ -11647,7 +11647,7 @@ var require_modular = __commonJS({
         invertBatch: (lst) => FpInvertBatch3(f, lst),
         // We can't move this out because Fp6, Fp12 implement it
         // and it's unclear what to return in there.
-        cmov: (a, b, c2) => c2 ? b : a
+        cmov: (a, b, c3) => c3 ? b : a
       });
       return Object.freeze(f);
     }
@@ -11716,9 +11716,9 @@ var require_curve = __commonJS({
       const neg = item.negate();
       return condition ? neg : item;
     }
-    function normalizeZ(c2, points) {
-      const invertedZs = (0, modular_ts_1.FpInvertBatch)(c2.Fp, points.map((p) => p.Z));
-      return points.map((p, i) => c2.fromAffine(p.toAffine(invertedZs[i])));
+    function normalizeZ(c3, points) {
+      const invertedZs = (0, modular_ts_1.FpInvertBatch)(c3.Fp, points.map((p) => p.Z));
+      return points.map((p, i) => c3.fromAffine(p.toAffine(invertedZs[i])));
     }
     function validateW3(W, bits) {
       if (!Number.isSafeInteger(W) || W <= 0 || W > bits)
@@ -11749,11 +11749,11 @@ var require_curve = __commonJS({
       const offsetF = offsetStart;
       return { nextN, offset, isZero, isNeg, isNegF, offsetF };
     }
-    function validateMSMPoints3(points, c2) {
+    function validateMSMPoints3(points, c3) {
       if (!Array.isArray(points))
         throw new Error("array expected");
       points.forEach((p, i) => {
-        if (!(p instanceof c2))
+        if (!(p instanceof c3))
           throw new Error("invalid point at index " + i);
       });
     }
@@ -11917,14 +11917,14 @@ var require_curve = __commonJS({
       }
       return { p1, p2 };
     }
-    function pippenger3(c2, fieldN, points, scalars) {
-      validateMSMPoints3(points, c2);
+    function pippenger3(c3, fieldN, points, scalars) {
+      validateMSMPoints3(points, c3);
       validateMSMScalars3(scalars, fieldN);
       const plength = points.length;
       const slength = scalars.length;
       if (plength !== slength)
         throw new Error("arrays of points and scalars must have equal length");
-      const zero = c2.ZERO;
+      const zero = c3.ZERO;
       const wbits = (0, utils_ts_1.bitLen)(BigInt(plength));
       let windowSize = 1;
       if (wbits > 12)
@@ -11956,10 +11956,10 @@ var require_curve = __commonJS({
       }
       return sum;
     }
-    function precomputeMSMUnsafe(c2, fieldN, points, windowSize) {
+    function precomputeMSMUnsafe(c3, fieldN, points, windowSize) {
       validateW3(windowSize, fieldN.BITS);
-      validateMSMPoints3(points, c2);
-      const zero = c2.ZERO;
+      validateMSMPoints3(points, c3);
+      const zero = c3.ZERO;
       const tableSize = 2 ** windowSize - 1;
       const chunks = Math.ceil(fieldN.BITS / windowSize);
       const MASK = (0, utils_ts_1.bitMask)(windowSize);
@@ -12567,43 +12567,43 @@ var require_edwards = __commonJS({
         lengths
       });
     }
-    function _eddsa_legacy_opts_to_new(c2) {
+    function _eddsa_legacy_opts_to_new(c3) {
       const CURVE = {
-        a: c2.a,
-        d: c2.d,
-        p: c2.Fp.ORDER,
-        n: c2.n,
-        h: c2.h,
-        Gx: c2.Gx,
-        Gy: c2.Gy
+        a: c3.a,
+        d: c3.d,
+        p: c3.Fp.ORDER,
+        n: c3.n,
+        h: c3.h,
+        Gx: c3.Gx,
+        Gy: c3.Gy
       };
-      const Fp = c2.Fp;
-      const Fn = (0, modular_ts_1.Field)(CURVE.n, c2.nBitLength, true);
-      const curveOpts = { Fp, Fn, uvRatio: c2.uvRatio };
+      const Fp = c3.Fp;
+      const Fn = (0, modular_ts_1.Field)(CURVE.n, c3.nBitLength, true);
+      const curveOpts = { Fp, Fn, uvRatio: c3.uvRatio };
       const eddsaOpts = {
-        randomBytes: c2.randomBytes,
-        adjustScalarBytes: c2.adjustScalarBytes,
-        domain: c2.domain,
-        prehash: c2.prehash,
-        mapToCurve: c2.mapToCurve
+        randomBytes: c3.randomBytes,
+        adjustScalarBytes: c3.adjustScalarBytes,
+        domain: c3.domain,
+        prehash: c3.prehash,
+        mapToCurve: c3.mapToCurve
       };
-      return { CURVE, curveOpts, hash: c2.hash, eddsaOpts };
+      return { CURVE, curveOpts, hash: c3.hash, eddsaOpts };
     }
-    function _eddsa_new_output_to_legacy(c2, eddsa2) {
+    function _eddsa_new_output_to_legacy(c3, eddsa2) {
       const Point2 = eddsa2.Point;
       const legacy = Object.assign({}, eddsa2, {
         ExtendedPoint: Point2,
-        CURVE: c2,
+        CURVE: c3,
         nBitLength: Point2.Fn.BITS,
         nByteLength: Point2.Fn.BYTES
       });
       return legacy;
     }
-    function twistedEdwards(c2) {
-      const { CURVE, curveOpts, hash: hash3, eddsaOpts } = _eddsa_legacy_opts_to_new(c2);
+    function twistedEdwards(c3) {
+      const { CURVE, curveOpts, hash: hash3, eddsaOpts } = _eddsa_legacy_opts_to_new(c3);
       const Point2 = edwards(CURVE, curveOpts);
       const EDDSA = eddsa(Point2, hash3, eddsaOpts);
-      return _eddsa_new_output_to_legacy(c2, EDDSA);
+      return _eddsa_new_output_to_legacy(c3, EDDSA);
     }
   }
 });
@@ -13112,8 +13112,8 @@ var require_ed25519 = __commonJS({
       const mod3 = (n) => Fp.create(n);
       const r = mod3(SQRT_M1 * r0 * r0);
       const Ns = mod3((r + _1n12) * ONE_MINUS_D_SQ);
-      let c2 = BigInt(-1);
-      const D = mod3((c2 - d * r) * mod3(r + d));
+      let c3 = BigInt(-1);
+      const D = mod3((c3 - d * r) * mod3(r + d));
       let { isValid: Ns_D_is_sq, value: s } = uvRatio(Ns, D);
       let s_ = mod3(s * r0);
       if (!(0, modular_ts_1.isNegativeLE)(s_, P))
@@ -13121,8 +13121,8 @@ var require_ed25519 = __commonJS({
       if (!Ns_D_is_sq)
         s = s_;
       if (!Ns_D_is_sq)
-        c2 = r;
-      const Nt = mod3(c2 * (r - _1n12) * D_MINUS_ONE_SQ - D);
+        c3 = r;
+      const Nt = mod3(c3 * (r - _1n12) * D_MINUS_ONE_SQ - D);
       const s2 = s * s;
       const W0 = mod3((s + s) * D);
       const W1 = mod3(Nt * SQRT_AD_MINUS_ONE);
@@ -13439,13 +13439,13 @@ var require_bn = __commonJS({
         return this._strip();
       };
       function parseHex4Bits(string, index2) {
-        var c2 = string.charCodeAt(index2);
-        if (c2 >= 48 && c2 <= 57) {
-          return c2 - 48;
-        } else if (c2 >= 65 && c2 <= 70) {
-          return c2 - 55;
-        } else if (c2 >= 97 && c2 <= 102) {
-          return c2 - 87;
+        var c3 = string.charCodeAt(index2);
+        if (c3 >= 48 && c3 <= 57) {
+          return c3 - 48;
+        } else if (c3 >= 65 && c3 <= 70) {
+          return c3 - 55;
+        } else if (c3 >= 97 && c3 <= 102) {
+          return c3 - 87;
         } else {
           assert8(false, "Invalid character in " + string);
         }
@@ -13499,16 +13499,16 @@ var require_bn = __commonJS({
         var b = 0;
         var len = Math.min(str.length, end);
         for (var i = start; i < len; i++) {
-          var c2 = str.charCodeAt(i) - 48;
+          var c3 = str.charCodeAt(i) - 48;
           r *= mul;
-          if (c2 >= 49) {
-            b = c2 - 49 + 10;
-          } else if (c2 >= 17) {
-            b = c2 - 17 + 10;
+          if (c3 >= 49) {
+            b = c3 - 49 + 10;
+          } else if (c3 >= 17) {
+            b = c3 - 17 + 10;
           } else {
-            b = c2;
+            b = c3;
           }
-          assert8(c2 >= 0 && b < mul, "Invalid character");
+          assert8(c3 >= 0 && b < mul, "Invalid character");
           r += b;
         }
         return r;
@@ -13711,9 +13711,9 @@ var require_bn = __commonJS({
       BN.prototype.toString = function toString2(base, padding) {
         base = base || 10;
         padding = padding | 0 || 1;
-        var out2;
+        var out3;
         if (base === 16 || base === "hex") {
-          out2 = "";
+          out3 = "";
           var off = 0;
           var carry2 = 0;
           for (var i = 0; i < this.length; i++) {
@@ -13726,47 +13726,47 @@ var require_bn = __commonJS({
               i--;
             }
             if (carry2 !== 0 || i !== this.length - 1) {
-              out2 = zeros[6 - word.length] + word + out2;
+              out3 = zeros[6 - word.length] + word + out3;
             } else {
-              out2 = word + out2;
+              out3 = word + out3;
             }
           }
           if (carry2 !== 0) {
-            out2 = carry2.toString(16) + out2;
+            out3 = carry2.toString(16) + out3;
           }
-          while (out2.length % padding !== 0) {
-            out2 = "0" + out2;
+          while (out3.length % padding !== 0) {
+            out3 = "0" + out3;
           }
           if (this.negative !== 0) {
-            out2 = "-" + out2;
+            out3 = "-" + out3;
           }
-          return out2;
+          return out3;
         }
         if (base === (base | 0) && base >= 2 && base <= 36) {
           var groupSize = groupSizes[base];
           var groupBase = groupBases[base];
-          out2 = "";
-          var c2 = this.clone();
-          c2.negative = 0;
-          while (!c2.isZero()) {
-            var r = c2.modrn(groupBase).toString(base);
-            c2 = c2.idivn(groupBase);
-            if (!c2.isZero()) {
-              out2 = zeros[groupSize - r.length] + r + out2;
+          out3 = "";
+          var c3 = this.clone();
+          c3.negative = 0;
+          while (!c3.isZero()) {
+            var r = c3.modrn(groupBase).toString(base);
+            c3 = c3.idivn(groupBase);
+            if (!c3.isZero()) {
+              out3 = zeros[groupSize - r.length] + r + out3;
             } else {
-              out2 = r + out2;
+              out3 = r + out3;
             }
           }
           if (this.isZero()) {
-            out2 = "0" + out2;
+            out3 = "0" + out3;
           }
-          while (out2.length % padding !== 0) {
-            out2 = "0" + out2;
+          while (out3.length % padding !== 0) {
+            out3 = "0" + out3;
           }
           if (this.negative !== 0) {
-            out2 = "-" + out2;
+            out3 = "-" + out3;
           }
-          return out2;
+          return out3;
         }
         assert8(false, "Base should be between 2 and 36");
       };
@@ -14197,17 +14197,17 @@ var require_bn = __commonJS({
       BN.prototype.sub = function sub(num2) {
         return this.clone().isub(num2);
       };
-      function smallMulTo(self2, num2, out2) {
-        out2.negative = num2.negative ^ self2.negative;
+      function smallMulTo(self2, num2, out3) {
+        out3.negative = num2.negative ^ self2.negative;
         var len = self2.length + num2.length | 0;
-        out2.length = len;
+        out3.length = len;
         len = len - 1 | 0;
         var a = self2.words[0] | 0;
         var b = num2.words[0] | 0;
         var r = a * b;
         var lo = r & 67108863;
         var carry2 = r / 67108864 | 0;
-        out2.words[0] = lo;
+        out3.words[0] = lo;
         for (var k = 1; k < len; k++) {
           var ncarry = carry2 >>> 26;
           var rword = carry2 & 67108863;
@@ -14220,21 +14220,21 @@ var require_bn = __commonJS({
             ncarry += r / 67108864 | 0;
             rword = r & 67108863;
           }
-          out2.words[k] = rword | 0;
+          out3.words[k] = rword | 0;
           carry2 = ncarry | 0;
         }
         if (carry2 !== 0) {
-          out2.words[k] = carry2 | 0;
+          out3.words[k] = carry2 | 0;
         } else {
-          out2.length--;
+          out3.length--;
         }
-        return out2._strip();
+        return out3._strip();
       }
-      var comb10MulTo = function comb10MulTo2(self2, num2, out2) {
+      var comb10MulTo = function comb10MulTo2(self2, num2, out3) {
         var a = self2.words;
         var b = num2.words;
-        var o = out2.words;
-        var c2 = 0;
+        var o = out3.words;
+        var c3 = 0;
         var lo;
         var mid;
         var hi;
@@ -14298,14 +14298,14 @@ var require_bn = __commonJS({
         var b9 = b[9] | 0;
         var bl9 = b9 & 8191;
         var bh9 = b9 >>> 13;
-        out2.negative = self2.negative ^ num2.negative;
-        out2.length = 19;
+        out3.negative = self2.negative ^ num2.negative;
+        out3.length = 19;
         lo = Math.imul(al0, bl0);
         mid = Math.imul(al0, bh0);
         mid = mid + Math.imul(ah0, bl0) | 0;
         hi = Math.imul(ah0, bh0);
-        var w0 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w0 >>> 26) | 0;
+        var w0 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w0 >>> 26) | 0;
         w0 &= 67108863;
         lo = Math.imul(al1, bl0);
         mid = Math.imul(al1, bh0);
@@ -14315,8 +14315,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al0, bh1) | 0;
         mid = mid + Math.imul(ah0, bl1) | 0;
         hi = hi + Math.imul(ah0, bh1) | 0;
-        var w1 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w1 >>> 26) | 0;
+        var w1 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w1 >>> 26) | 0;
         w1 &= 67108863;
         lo = Math.imul(al2, bl0);
         mid = Math.imul(al2, bh0);
@@ -14330,8 +14330,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al0, bh2) | 0;
         mid = mid + Math.imul(ah0, bl2) | 0;
         hi = hi + Math.imul(ah0, bh2) | 0;
-        var w2 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w2 >>> 26) | 0;
+        var w2 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w2 >>> 26) | 0;
         w2 &= 67108863;
         lo = Math.imul(al3, bl0);
         mid = Math.imul(al3, bh0);
@@ -14349,8 +14349,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al0, bh3) | 0;
         mid = mid + Math.imul(ah0, bl3) | 0;
         hi = hi + Math.imul(ah0, bh3) | 0;
-        var w3 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w3 >>> 26) | 0;
+        var w3 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w3 >>> 26) | 0;
         w3 &= 67108863;
         lo = Math.imul(al4, bl0);
         mid = Math.imul(al4, bh0);
@@ -14372,8 +14372,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al0, bh4) | 0;
         mid = mid + Math.imul(ah0, bl4) | 0;
         hi = hi + Math.imul(ah0, bh4) | 0;
-        var w4 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w4 >>> 26) | 0;
+        var w4 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w4 >>> 26) | 0;
         w4 &= 67108863;
         lo = Math.imul(al5, bl0);
         mid = Math.imul(al5, bh0);
@@ -14399,8 +14399,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al0, bh5) | 0;
         mid = mid + Math.imul(ah0, bl5) | 0;
         hi = hi + Math.imul(ah0, bh5) | 0;
-        var w5 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w5 >>> 26) | 0;
+        var w5 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w5 >>> 26) | 0;
         w5 &= 67108863;
         lo = Math.imul(al6, bl0);
         mid = Math.imul(al6, bh0);
@@ -14430,8 +14430,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al0, bh6) | 0;
         mid = mid + Math.imul(ah0, bl6) | 0;
         hi = hi + Math.imul(ah0, bh6) | 0;
-        var w6 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w6 >>> 26) | 0;
+        var w6 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w6 >>> 26) | 0;
         w6 &= 67108863;
         lo = Math.imul(al7, bl0);
         mid = Math.imul(al7, bh0);
@@ -14465,8 +14465,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al0, bh7) | 0;
         mid = mid + Math.imul(ah0, bl7) | 0;
         hi = hi + Math.imul(ah0, bh7) | 0;
-        var w7 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w7 >>> 26) | 0;
+        var w7 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w7 >>> 26) | 0;
         w7 &= 67108863;
         lo = Math.imul(al8, bl0);
         mid = Math.imul(al8, bh0);
@@ -14504,8 +14504,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al0, bh8) | 0;
         mid = mid + Math.imul(ah0, bl8) | 0;
         hi = hi + Math.imul(ah0, bh8) | 0;
-        var w8 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w8 >>> 26) | 0;
+        var w8 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w8 >>> 26) | 0;
         w8 &= 67108863;
         lo = Math.imul(al9, bl0);
         mid = Math.imul(al9, bh0);
@@ -14547,8 +14547,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al0, bh9) | 0;
         mid = mid + Math.imul(ah0, bl9) | 0;
         hi = hi + Math.imul(ah0, bh9) | 0;
-        var w9 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w9 >>> 26) | 0;
+        var w9 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w9 >>> 26) | 0;
         w9 &= 67108863;
         lo = Math.imul(al9, bl1);
         mid = Math.imul(al9, bh1);
@@ -14586,8 +14586,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al1, bh9) | 0;
         mid = mid + Math.imul(ah1, bl9) | 0;
         hi = hi + Math.imul(ah1, bh9) | 0;
-        var w10 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w10 >>> 26) | 0;
+        var w10 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w10 >>> 26) | 0;
         w10 &= 67108863;
         lo = Math.imul(al9, bl2);
         mid = Math.imul(al9, bh2);
@@ -14621,8 +14621,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al2, bh9) | 0;
         mid = mid + Math.imul(ah2, bl9) | 0;
         hi = hi + Math.imul(ah2, bh9) | 0;
-        var w11 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w11 >>> 26) | 0;
+        var w11 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w11 >>> 26) | 0;
         w11 &= 67108863;
         lo = Math.imul(al9, bl3);
         mid = Math.imul(al9, bh3);
@@ -14652,8 +14652,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al3, bh9) | 0;
         mid = mid + Math.imul(ah3, bl9) | 0;
         hi = hi + Math.imul(ah3, bh9) | 0;
-        var w12 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w12 >>> 26) | 0;
+        var w12 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w12 >>> 26) | 0;
         w12 &= 67108863;
         lo = Math.imul(al9, bl4);
         mid = Math.imul(al9, bh4);
@@ -14679,8 +14679,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al4, bh9) | 0;
         mid = mid + Math.imul(ah4, bl9) | 0;
         hi = hi + Math.imul(ah4, bh9) | 0;
-        var w13 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w13 >>> 26) | 0;
+        var w13 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w13 >>> 26) | 0;
         w13 &= 67108863;
         lo = Math.imul(al9, bl5);
         mid = Math.imul(al9, bh5);
@@ -14702,8 +14702,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al5, bh9) | 0;
         mid = mid + Math.imul(ah5, bl9) | 0;
         hi = hi + Math.imul(ah5, bh9) | 0;
-        var w14 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w14 >>> 26) | 0;
+        var w14 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w14 >>> 26) | 0;
         w14 &= 67108863;
         lo = Math.imul(al9, bl6);
         mid = Math.imul(al9, bh6);
@@ -14721,8 +14721,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al6, bh9) | 0;
         mid = mid + Math.imul(ah6, bl9) | 0;
         hi = hi + Math.imul(ah6, bh9) | 0;
-        var w15 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w15 >>> 26) | 0;
+        var w15 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w15 >>> 26) | 0;
         w15 &= 67108863;
         lo = Math.imul(al9, bl7);
         mid = Math.imul(al9, bh7);
@@ -14736,8 +14736,8 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al7, bh9) | 0;
         mid = mid + Math.imul(ah7, bl9) | 0;
         hi = hi + Math.imul(ah7, bh9) | 0;
-        var w16 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w16 >>> 26) | 0;
+        var w16 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w16 >>> 26) | 0;
         w16 &= 67108863;
         lo = Math.imul(al9, bl8);
         mid = Math.imul(al9, bh8);
@@ -14747,15 +14747,15 @@ var require_bn = __commonJS({
         mid = mid + Math.imul(al8, bh9) | 0;
         mid = mid + Math.imul(ah8, bl9) | 0;
         hi = hi + Math.imul(ah8, bh9) | 0;
-        var w17 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w17 >>> 26) | 0;
+        var w17 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w17 >>> 26) | 0;
         w17 &= 67108863;
         lo = Math.imul(al9, bl9);
         mid = Math.imul(al9, bh9);
         mid = mid + Math.imul(ah9, bl9) | 0;
         hi = Math.imul(ah9, bh9);
-        var w18 = (c2 + lo | 0) + ((mid & 8191) << 13) | 0;
-        c2 = (hi + (mid >>> 13) | 0) + (w18 >>> 26) | 0;
+        var w18 = (c3 + lo | 0) + ((mid & 8191) << 13) | 0;
+        c3 = (hi + (mid >>> 13) | 0) + (w18 >>> 26) | 0;
         w18 &= 67108863;
         o[0] = w0;
         o[1] = w1;
@@ -14776,21 +14776,21 @@ var require_bn = __commonJS({
         o[16] = w16;
         o[17] = w17;
         o[18] = w18;
-        if (c2 !== 0) {
-          o[19] = c2;
-          out2.length++;
+        if (c3 !== 0) {
+          o[19] = c3;
+          out3.length++;
         }
-        return out2;
+        return out3;
       };
       if (!Math.imul) {
         comb10MulTo = smallMulTo;
       }
-      function bigMulTo(self2, num2, out2) {
-        out2.negative = num2.negative ^ self2.negative;
-        out2.length = self2.length + num2.length;
+      function bigMulTo(self2, num2, out3) {
+        out3.negative = num2.negative ^ self2.negative;
+        out3.length = self2.length + num2.length;
         var carry2 = 0;
         var hncarry = 0;
-        for (var k = 0; k < out2.length - 1; k++) {
+        for (var k = 0; k < out3.length - 1; k++) {
           var ncarry = hncarry;
           hncarry = 0;
           var rword = carry2 & 67108863;
@@ -14808,31 +14808,31 @@ var require_bn = __commonJS({
             hncarry += ncarry >>> 26;
             ncarry &= 67108863;
           }
-          out2.words[k] = rword;
+          out3.words[k] = rword;
           carry2 = ncarry;
           ncarry = hncarry;
         }
         if (carry2 !== 0) {
-          out2.words[k] = carry2;
+          out3.words[k] = carry2;
         } else {
-          out2.length--;
+          out3.length--;
         }
-        return out2._strip();
+        return out3._strip();
       }
-      function jumboMulTo(self2, num2, out2) {
-        return bigMulTo(self2, num2, out2);
+      function jumboMulTo(self2, num2, out3) {
+        return bigMulTo(self2, num2, out3);
       }
-      BN.prototype.mulTo = function mulTo(num2, out2) {
+      BN.prototype.mulTo = function mulTo(num2, out3) {
         var res;
         var len = this.length + num2.length;
         if (this.length === 10 && num2.length === 10) {
-          res = comb10MulTo(this, num2, out2);
+          res = comb10MulTo(this, num2, out3);
         } else if (len < 63) {
-          res = smallMulTo(this, num2, out2);
+          res = smallMulTo(this, num2, out3);
         } else if (len < 1024) {
-          res = bigMulTo(this, num2, out2);
+          res = bigMulTo(this, num2, out3);
         } else {
-          res = jumboMulTo(this, num2, out2);
+          res = jumboMulTo(this, num2, out3);
         }
         return res;
       };
@@ -14948,7 +14948,7 @@ var require_bn = __commonJS({
         }
         return ph;
       };
-      FFTM.prototype.mulp = function mulp(x, y, out2) {
+      FFTM.prototype.mulp = function mulp(x, y, out3) {
         var N = 2 * this.guessLen13b(x.length, y.length);
         var rbt = this.makeRBT(N);
         var _ = this.stub(N);
@@ -14958,7 +14958,7 @@ var require_bn = __commonJS({
         var nrws = new Array(N);
         var nrwst = new Array(N);
         var niwst = new Array(N);
-        var rmws = out2.words;
+        var rmws = out3.words;
         rmws.length = N;
         this.convert13b(x.words, x.length, rws, N);
         this.convert13b(y.words, y.length, nrws, N);
@@ -14973,19 +14973,19 @@ var require_bn = __commonJS({
         this.transform(rwst, iwst, rmws, _, N, rbt);
         this.conjugate(rmws, _, N);
         this.normalize13b(rmws, N);
-        out2.negative = x.negative ^ y.negative;
-        out2.length = x.length + y.length;
-        return out2._strip();
+        out3.negative = x.negative ^ y.negative;
+        out3.length = x.length + y.length;
+        return out3._strip();
       };
       BN.prototype.mul = function mul(num2) {
-        var out2 = new BN(null);
-        out2.words = new Array(this.length + num2.length);
-        return this.mulTo(num2, out2);
+        var out3 = new BN(null);
+        out3.words = new Array(this.length + num2.length);
+        return this.mulTo(num2, out3);
       };
       BN.prototype.mulf = function mulf(num2) {
-        var out2 = new BN(null);
-        out2.words = new Array(this.length + num2.length);
-        return jumboMulTo(this, num2, out2);
+        var out3 = new BN(null);
+        out3.words = new Array(this.length + num2.length);
+        return jumboMulTo(this, num2, out3);
       };
       BN.prototype.imul = function imul(num2) {
         return this.clone().mulTo(num2, this);
@@ -15048,8 +15048,8 @@ var require_bn = __commonJS({
           var carry2 = 0;
           for (i = 0; i < this.length; i++) {
             var newCarry = this.words[i] & carryMask;
-            var c2 = (this.words[i] | 0) - newCarry << r;
-            this.words[i] = c2 | carry2;
+            var c3 = (this.words[i] | 0) - newCarry << r;
+            this.words[i] = c3 | carry2;
             carry2 = newCarry >>> 26 - r;
           }
           if (carry2) {
@@ -15701,7 +15701,7 @@ var require_bn = __commonJS({
       BN.prototype.eq = function eq(num2) {
         return this.cmp(num2) === 0;
       };
-      BN.red = function red2(num2) {
+      BN.red = function red3(num2) {
         return new Red(num2);
       };
       BN.prototype.toRed = function toRed(ctx) {
@@ -15823,8 +15823,8 @@ var require_bn = __commonJS({
         }
         return r;
       };
-      MPrime.prototype.split = function split2(input, out2) {
-        input.iushrn(this.n, 0, out2);
+      MPrime.prototype.split = function split2(input, out3) {
+        input.iushrn(this.n, 0, out3);
       };
       MPrime.prototype.imulK = function imulK(num2) {
         return num2.imul(this.k);
@@ -16044,7 +16044,7 @@ var require_bn = __commonJS({
         while (this.pow(z, lpow).cmp(nOne) !== 0) {
           z.redIAdd(nOne);
         }
-        var c2 = this.pow(z, q);
+        var c3 = this.pow(z, q);
         var r = this.pow(a, q.addn(1).iushrn(1));
         var t = this.pow(a, q);
         var m = s;
@@ -16054,10 +16054,10 @@ var require_bn = __commonJS({
             tmp = tmp.redSqr();
           }
           assert8(i < m);
-          var b = this.pow(c2, new BN(1).iushln(m - i - 1));
+          var b = this.pow(c3, new BN(1).iushln(m - i - 1));
           r = r.redMul(b);
-          c2 = b.redSqr();
-          t = t.redMul(c2);
+          c3 = b.redSqr();
+          t = t.redMul(c3);
           m = i;
         }
         return r;
@@ -16152,8 +16152,8 @@ var require_bn = __commonJS({
           return a;
         }
         var t = a.imul(b);
-        var c2 = t.maskn(this.shift).mul(this.minv).imaskn(this.shift).mul(this.m);
-        var u = t.isub(c2).iushrn(this.shift);
+        var c3 = t.maskn(this.shift).mul(this.minv).imaskn(this.shift).mul(this.m);
+        var u = t.isub(c3).iushrn(this.shift);
         var res = u;
         if (u.cmp(this.m) >= 0) {
           res = u.isub(this.m);
@@ -16165,8 +16165,8 @@ var require_bn = __commonJS({
       Mont.prototype.mul = function mul(a, b) {
         if (a.isZero() || b.isZero()) return new BN(0)._forceRed(this);
         var t = a.mul(b);
-        var c2 = t.maskn(this.shift).mul(this.minv).imaskn(this.shift).mul(this.m);
-        var u = t.isub(c2).iushrn(this.shift);
+        var c3 = t.maskn(this.shift).mul(this.minv).imaskn(this.shift).mul(this.m);
+        var u = t.isub(c3).iushrn(this.shift);
         var res = u;
         if (u.cmp(this.m) >= 0) {
           res = u.isub(this.m);
@@ -16417,18 +16417,18 @@ var require_encoding_lib = __commonJS({
       var i = 0;
       var u = [];
       while (i < n) {
-        var c2 = s.charCodeAt(i);
-        if (c2 < 55296 || c2 > 57343) {
-          u.push(c2);
-        } else if (56320 <= c2 && c2 <= 57343) {
+        var c3 = s.charCodeAt(i);
+        if (c3 < 55296 || c3 > 57343) {
+          u.push(c3);
+        } else if (56320 <= c3 && c3 <= 57343) {
           u.push(65533);
-        } else if (55296 <= c2 && c2 <= 56319) {
+        } else if (55296 <= c3 && c3 <= 56319) {
           if (i === n - 1) {
             u.push(65533);
           } else {
             var d = string.charCodeAt(i + 1);
             if (56320 <= d && d <= 57343) {
-              var a = c2 & 1023;
+              var a = c3 & 1023;
               var b = d & 1023;
               u.push(65536 + (a << 10) + b);
               i += 1;
@@ -16785,10 +16785,10 @@ var require_lib = __commonJS({
       o["default"] = v;
     });
     var __decorate = exports && exports.__decorate || function(decorators, target, key, desc) {
-      var c2 = arguments.length, r = c2 < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+      var c3 = arguments.length, r = c3 < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
       if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
-      else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c2 < 3 ? d(r) : c2 > 3 ? d(target, key, r) : d(target, key)) || r;
-      return c2 > 3 && r && Object.defineProperty(target, key, r), r;
+      else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c3 < 3 ? d(r) : c3 > 3 ? d(target, key, r) : d(target, key)) || r;
+      return c3 > 3 && r && Object.defineProperty(target, key, r), r;
     };
     var __importStar = exports && exports.__importStar || function(mod3) {
       if (mod3 && mod3.__esModule) return mod3;
@@ -19364,14 +19364,14 @@ var require_index_node = __commonJS({
       );
     }
     function getSolanaErrorFromJsonRpcError(putativeErrorResponse) {
-      let out2;
+      let out3;
       if (isRpcErrorResponse(putativeErrorResponse)) {
         const { code: rawCode, data, message } = putativeErrorResponse;
         const code = Number(rawCode);
         if (code === SOLANA_ERROR__JSON_RPC__SERVER_ERROR_SEND_TRANSACTION_PREFLIGHT_FAILURE) {
           const { err, ...preflightErrorContext } = data;
           const causeObject = err ? { cause: getSolanaErrorFromTransactionError(err) } : null;
-          out2 = new SolanaError(SOLANA_ERROR__JSON_RPC__SERVER_ERROR_SEND_TRANSACTION_PREFLIGHT_FAILURE, {
+          out3 = new SolanaError(SOLANA_ERROR__JSON_RPC__SERVER_ERROR_SEND_TRANSACTION_PREFLIGHT_FAILURE, {
             ...preflightErrorContext,
             ...causeObject
           });
@@ -19399,14 +19399,14 @@ var require_index_node = __commonJS({
                 errorContext = data;
               }
           }
-          out2 = new SolanaError(code, errorContext);
+          out3 = new SolanaError(code, errorContext);
         }
       } else {
         const message = typeof putativeErrorResponse === "object" && putativeErrorResponse !== null && "message" in putativeErrorResponse && typeof putativeErrorResponse.message === "string" ? putativeErrorResponse.message : "Malformed JSON-RPC error with no message attribute";
-        out2 = new SolanaError(SOLANA_ERROR__MALFORMED_JSON_RPC_ERROR, { error: putativeErrorResponse, message });
+        out3 = new SolanaError(SOLANA_ERROR__MALFORMED_JSON_RPC_ERROR, { error: putativeErrorResponse, message });
       }
-      safeCaptureStackTrace(out2, getSolanaErrorFromJsonRpcError);
-      return out2;
+      safeCaptureStackTrace(out3, getSolanaErrorFromJsonRpcError);
+      return out3;
     }
     function isRpcErrorResponse(value) {
       return typeof value === "object" && value !== null && "code" in value && "message" in value && (typeof value.code === "number" || typeof value.code === "bigint") && typeof value.message === "string";
@@ -20473,8 +20473,8 @@ var require_dist = __commonJS({
         constructor(failure, failures) {
           let cached2;
           const { message, explanation, ...rest } = failure;
-          const { path: path9 } = failure;
-          const msg = path9.length === 0 ? message : `At path: ${path9.join(".")} -- ${message}`;
+          const { path: path10 } = failure;
+          const msg = path10.length === 0 ? message : `At path: ${path10.join(".")} -- ${message}`;
           super(explanation ?? msg);
           if (explanation != null)
             this.cause = msg;
@@ -20519,15 +20519,15 @@ var require_dist = __commonJS({
         } else if (typeof result === "string") {
           result = { message: result };
         }
-        const { path: path9, branch } = context;
+        const { path: path10, branch } = context;
         const { type: type2 } = struct2;
         const { refinement, message = `Expected a value of type \`${type2}\`${refinement ? ` with refinement \`${refinement}\`` : ""}, but received: \`${print(value)}\`` } = result;
         return {
           value,
           type: type2,
           refinement,
-          key: path9[path9.length - 1],
-          path: path9,
+          key: path10[path10.length - 1],
+          path: path10,
           branch,
           ...result,
           message
@@ -20545,8 +20545,8 @@ var require_dist = __commonJS({
         }
       }
       function* run9(value, struct2, options = {}) {
-        const { path: path9 = [], branch = [value], coerce: coerce2 = false, mask: mask2 = false } = options;
-        const ctx = { path: path9, branch, mask: mask2 };
+        const { path: path10 = [], branch = [value], coerce: coerce2 = false, mask: mask2 = false } = options;
+        const ctx = { path: path10, branch, mask: mask2 };
         if (coerce2) {
           value = struct2.coercer(value, ctx);
         }
@@ -20558,7 +20558,7 @@ var require_dist = __commonJS({
         }
         for (let [k, v, s] of struct2.entries(value, ctx)) {
           const ts = run9(v, s, {
-            path: k === void 0 ? path9 : [...path9, k],
+            path: k === void 0 ? path10 : [...path10, k],
             branch: k === void 0 ? branch : [...branch, v],
             coerce: coerce2,
             mask: mask2,
@@ -22111,9 +22111,9 @@ var require_lib2 = __commonJS({
     };
     conversions["ByteString"] = function(V, opts) {
       const x = String(V);
-      let c2 = void 0;
-      for (let i = 0; (c2 = x.codePointAt(i)) !== void 0; ++i) {
-        if (c2 > 255) {
+      let c3 = void 0;
+      for (let i = 0; (c3 = x.codePointAt(i)) !== void 0; ++i) {
+        if (c3 > 255) {
           throw new TypeError("Argument is not a valid bytestring");
         }
       }
@@ -22124,10 +22124,10 @@ var require_lib2 = __commonJS({
       const n = S.length;
       const U = [];
       for (let i = 0; i < n; ++i) {
-        const c2 = S.charCodeAt(i);
-        if (c2 < 55296 || c2 > 57343) {
-          U.push(String.fromCodePoint(c2));
-        } else if (56320 <= c2 && c2 <= 57343) {
+        const c3 = S.charCodeAt(i);
+        if (c3 < 55296 || c3 > 57343) {
+          U.push(String.fromCodePoint(c3));
+        } else if (56320 <= c3 && c3 <= 57343) {
           U.push(String.fromCodePoint(65533));
         } else {
           if (i === n - 1) {
@@ -22135,7 +22135,7 @@ var require_lib2 = __commonJS({
           } else {
             const d = S.charCodeAt(i + 1);
             if (56320 <= d && d <= 57343) {
-              const a = c2 & 1023;
+              const a = c3 & 1023;
               const b = d & 1023;
               U.push(String.fromCodePoint((2 << 15) + (2 << 9) * a + b));
               ++i;
@@ -22374,20 +22374,20 @@ var require_url_state_machine = __commonJS({
       return punycode.ucs2.decode(str).length;
     }
     function at(input, idx) {
-      const c2 = input[idx];
-      return isNaN(c2) ? void 0 : String.fromCodePoint(c2);
+      const c3 = input[idx];
+      return isNaN(c3) ? void 0 : String.fromCodePoint(c3);
     }
-    function isASCIIDigit(c2) {
-      return c2 >= 48 && c2 <= 57;
+    function isASCIIDigit(c3) {
+      return c3 >= 48 && c3 <= 57;
     }
-    function isASCIIAlpha(c2) {
-      return c2 >= 65 && c2 <= 90 || c2 >= 97 && c2 <= 122;
+    function isASCIIAlpha(c3) {
+      return c3 >= 65 && c3 <= 90 || c3 >= 97 && c3 <= 122;
     }
-    function isASCIIAlphanumeric(c2) {
-      return isASCIIAlpha(c2) || isASCIIDigit(c2);
+    function isASCIIAlphanumeric(c3) {
+      return isASCIIAlpha(c3) || isASCIIDigit(c3);
     }
-    function isASCIIHex(c2) {
-      return isASCIIDigit(c2) || c2 >= 65 && c2 <= 70 || c2 >= 97 && c2 <= 102;
+    function isASCIIHex(c3) {
+      return isASCIIDigit(c3) || c3 >= 65 && c3 <= 70 || c3 >= 97 && c3 <= 102;
     }
     function isSingleDot(buffer2) {
       return buffer2 === "." || buffer2.toLowerCase() === "%2e";
@@ -22420,15 +22420,15 @@ var require_url_state_machine = __commonJS({
     function defaultPort(scheme) {
       return specialSchemes[scheme];
     }
-    function percentEncode(c2) {
-      let hex = c2.toString(16).toUpperCase();
+    function percentEncode(c3) {
+      let hex = c3.toString(16).toUpperCase();
       if (hex.length === 1) {
         hex = "0" + hex;
       }
       return "%" + hex;
     }
-    function utf8PercentEncode(c2) {
-      const buf = new Buffer(c2);
+    function utf8PercentEncode(c3) {
+      const buf = new Buffer(c3);
       let str = "";
       for (let i = 0; i < buf.length; ++i) {
         str += percentEncode(buf[i]);
@@ -22450,20 +22450,20 @@ var require_url_state_machine = __commonJS({
       }
       return new Buffer(output).toString();
     }
-    function isC0ControlPercentEncode(c2) {
-      return c2 <= 31 || c2 > 126;
+    function isC0ControlPercentEncode(c3) {
+      return c3 <= 31 || c3 > 126;
     }
     var extraPathPercentEncodeSet = /* @__PURE__ */ new Set([32, 34, 35, 60, 62, 63, 96, 123, 125]);
-    function isPathPercentEncode(c2) {
-      return isC0ControlPercentEncode(c2) || extraPathPercentEncodeSet.has(c2);
+    function isPathPercentEncode(c3) {
+      return isC0ControlPercentEncode(c3) || extraPathPercentEncodeSet.has(c3);
     }
     var extraUserinfoPercentEncodeSet = /* @__PURE__ */ new Set([47, 58, 59, 61, 64, 91, 92, 93, 94, 124]);
-    function isUserinfoPercentEncode(c2) {
-      return isPathPercentEncode(c2) || extraUserinfoPercentEncodeSet.has(c2);
+    function isUserinfoPercentEncode(c3) {
+      return isPathPercentEncode(c3) || extraUserinfoPercentEncodeSet.has(c3);
     }
-    function percentEncodeChar(c2, encodeSetPredicate) {
-      const cStr = String.fromCodePoint(c2);
-      if (encodeSetPredicate(c2)) {
+    function percentEncodeChar(c3, encodeSetPredicate) {
+      const cStr = String.fromCodePoint(c3);
+      if (encodeSetPredicate(c3)) {
         return utf8PercentEncode(cStr);
       }
       return cStr;
@@ -22744,14 +22744,14 @@ var require_url_state_machine = __commonJS({
       return url.replace(/\u0009|\u000A|\u000D/g, "");
     }
     function shortenPath(url) {
-      const path9 = url.path;
-      if (path9.length === 0) {
+      const path10 = url.path;
+      if (path10.length === 0) {
         return;
       }
-      if (url.scheme === "file" && path9.length === 1 && isNormalizedWindowsDriveLetter(path9[0])) {
+      if (url.scheme === "file" && path10.length === 1 && isNormalizedWindowsDriveLetter(path10[0])) {
         return;
       }
-      path9.pop();
+      path10.pop();
     }
     function includesCredentials(url) {
       return url.username !== "" || url.password !== "";
@@ -22801,9 +22801,9 @@ var require_url_state_machine = __commonJS({
       this.passwordTokenSeenFlag = false;
       this.input = punycode.ucs2.decode(this.input);
       for (; this.pointer <= this.input.length; ++this.pointer) {
-        const c2 = this.input[this.pointer];
-        const cStr = isNaN(c2) ? void 0 : String.fromCodePoint(c2);
-        const ret = this["parse " + this.state](c2, cStr);
+        const c3 = this.input[this.pointer];
+        const cStr = isNaN(c3) ? void 0 : String.fromCodePoint(c3);
+        const ret = this["parse " + this.state](c3, cStr);
         if (!ret) {
           break;
         } else if (ret === failure) {
@@ -22812,8 +22812,8 @@ var require_url_state_machine = __commonJS({
         }
       }
     }
-    URLStateMachine.prototype["parse scheme start"] = function parseSchemeStart(c2, cStr) {
-      if (isASCIIAlpha(c2)) {
+    URLStateMachine.prototype["parse scheme start"] = function parseSchemeStart(c3, cStr) {
+      if (isASCIIAlpha(c3)) {
         this.buffer += cStr.toLowerCase();
         this.state = "scheme";
       } else if (!this.stateOverride) {
@@ -22825,10 +22825,10 @@ var require_url_state_machine = __commonJS({
       }
       return true;
     };
-    URLStateMachine.prototype["parse scheme"] = function parseScheme(c2, cStr) {
-      if (isASCIIAlphanumeric(c2) || c2 === 43 || c2 === 45 || c2 === 46) {
+    URLStateMachine.prototype["parse scheme"] = function parseScheme(c3, cStr) {
+      if (isASCIIAlphanumeric(c3) || c3 === 43 || c3 === 45 || c3 === 46) {
         this.buffer += cStr.toLowerCase();
-      } else if (c2 === 58) {
+      } else if (c3 === 58) {
         if (this.stateOverride) {
           if (isSpecial(this.url) && !isSpecialScheme(this.buffer)) {
             return false;
@@ -22875,10 +22875,10 @@ var require_url_state_machine = __commonJS({
       }
       return true;
     };
-    URLStateMachine.prototype["parse no scheme"] = function parseNoScheme(c2) {
-      if (this.base === null || this.base.cannotBeABaseURL && c2 !== 35) {
+    URLStateMachine.prototype["parse no scheme"] = function parseNoScheme(c3) {
+      if (this.base === null || this.base.cannotBeABaseURL && c3 !== 35) {
         return failure;
-      } else if (this.base.cannotBeABaseURL && c2 === 35) {
+      } else if (this.base.cannotBeABaseURL && c3 === 35) {
         this.url.scheme = this.base.scheme;
         this.url.path = this.base.path.slice();
         this.url.query = this.base.query;
@@ -22894,8 +22894,8 @@ var require_url_state_machine = __commonJS({
       }
       return true;
     };
-    URLStateMachine.prototype["parse special relative or authority"] = function parseSpecialRelativeOrAuthority(c2) {
-      if (c2 === 47 && this.input[this.pointer + 1] === 47) {
+    URLStateMachine.prototype["parse special relative or authority"] = function parseSpecialRelativeOrAuthority(c3) {
+      if (c3 === 47 && this.input[this.pointer + 1] === 47) {
         this.state = "special authority ignore slashes";
         ++this.pointer;
       } else {
@@ -22905,8 +22905,8 @@ var require_url_state_machine = __commonJS({
       }
       return true;
     };
-    URLStateMachine.prototype["parse path or authority"] = function parsePathOrAuthority(c2) {
-      if (c2 === 47) {
+    URLStateMachine.prototype["parse path or authority"] = function parsePathOrAuthority(c3) {
+      if (c3 === 47) {
         this.state = "authority";
       } else {
         this.state = "path";
@@ -22914,18 +22914,18 @@ var require_url_state_machine = __commonJS({
       }
       return true;
     };
-    URLStateMachine.prototype["parse relative"] = function parseRelative(c2) {
+    URLStateMachine.prototype["parse relative"] = function parseRelative(c3) {
       this.url.scheme = this.base.scheme;
-      if (isNaN(c2)) {
+      if (isNaN(c3)) {
         this.url.username = this.base.username;
         this.url.password = this.base.password;
         this.url.host = this.base.host;
         this.url.port = this.base.port;
         this.url.path = this.base.path.slice();
         this.url.query = this.base.query;
-      } else if (c2 === 47) {
+      } else if (c3 === 47) {
         this.state = "relative slash";
-      } else if (c2 === 63) {
+      } else if (c3 === 63) {
         this.url.username = this.base.username;
         this.url.password = this.base.password;
         this.url.host = this.base.host;
@@ -22933,7 +22933,7 @@ var require_url_state_machine = __commonJS({
         this.url.path = this.base.path.slice();
         this.url.query = "";
         this.state = "query";
-      } else if (c2 === 35) {
+      } else if (c3 === 35) {
         this.url.username = this.base.username;
         this.url.password = this.base.password;
         this.url.host = this.base.host;
@@ -22942,7 +22942,7 @@ var require_url_state_machine = __commonJS({
         this.url.query = this.base.query;
         this.url.fragment = "";
         this.state = "fragment";
-      } else if (isSpecial(this.url) && c2 === 92) {
+      } else if (isSpecial(this.url) && c3 === 92) {
         this.parseError = true;
         this.state = "relative slash";
       } else {
@@ -22956,13 +22956,13 @@ var require_url_state_machine = __commonJS({
       }
       return true;
     };
-    URLStateMachine.prototype["parse relative slash"] = function parseRelativeSlash(c2) {
-      if (isSpecial(this.url) && (c2 === 47 || c2 === 92)) {
-        if (c2 === 92) {
+    URLStateMachine.prototype["parse relative slash"] = function parseRelativeSlash(c3) {
+      if (isSpecial(this.url) && (c3 === 47 || c3 === 92)) {
+        if (c3 === 92) {
           this.parseError = true;
         }
         this.state = "special authority ignore slashes";
-      } else if (c2 === 47) {
+      } else if (c3 === 47) {
         this.state = "authority";
       } else {
         this.url.username = this.base.username;
@@ -22974,8 +22974,8 @@ var require_url_state_machine = __commonJS({
       }
       return true;
     };
-    URLStateMachine.prototype["parse special authority slashes"] = function parseSpecialAuthoritySlashes(c2) {
-      if (c2 === 47 && this.input[this.pointer + 1] === 47) {
+    URLStateMachine.prototype["parse special authority slashes"] = function parseSpecialAuthoritySlashes(c3) {
+      if (c3 === 47 && this.input[this.pointer + 1] === 47) {
         this.state = "special authority ignore slashes";
         ++this.pointer;
       } else {
@@ -22985,8 +22985,8 @@ var require_url_state_machine = __commonJS({
       }
       return true;
     };
-    URLStateMachine.prototype["parse special authority ignore slashes"] = function parseSpecialAuthorityIgnoreSlashes(c2) {
-      if (c2 !== 47 && c2 !== 92) {
+    URLStateMachine.prototype["parse special authority ignore slashes"] = function parseSpecialAuthorityIgnoreSlashes(c3) {
+      if (c3 !== 47 && c3 !== 92) {
         this.state = "authority";
         --this.pointer;
       } else {
@@ -22994,8 +22994,8 @@ var require_url_state_machine = __commonJS({
       }
       return true;
     };
-    URLStateMachine.prototype["parse authority"] = function parseAuthority(c2, cStr) {
-      if (c2 === 64) {
+    URLStateMachine.prototype["parse authority"] = function parseAuthority(c3, cStr) {
+      if (c3 === 64) {
         this.parseError = true;
         if (this.atFlag) {
           this.buffer = "%40" + this.buffer;
@@ -23016,7 +23016,7 @@ var require_url_state_machine = __commonJS({
           }
         }
         this.buffer = "";
-      } else if (isNaN(c2) || c2 === 47 || c2 === 63 || c2 === 35 || isSpecial(this.url) && c2 === 92) {
+      } else if (isNaN(c3) || c3 === 47 || c3 === 63 || c3 === 35 || isSpecial(this.url) && c3 === 92) {
         if (this.atFlag && this.buffer === "") {
           this.parseError = true;
           return failure;
@@ -23029,11 +23029,11 @@ var require_url_state_machine = __commonJS({
       }
       return true;
     };
-    URLStateMachine.prototype["parse hostname"] = URLStateMachine.prototype["parse host"] = function parseHostName(c2, cStr) {
+    URLStateMachine.prototype["parse hostname"] = URLStateMachine.prototype["parse host"] = function parseHostName(c3, cStr) {
       if (this.stateOverride && this.url.scheme === "file") {
         --this.pointer;
         this.state = "file host";
-      } else if (c2 === 58 && !this.arrFlag) {
+      } else if (c3 === 58 && !this.arrFlag) {
         if (this.buffer === "") {
           this.parseError = true;
           return failure;
@@ -23048,7 +23048,7 @@ var require_url_state_machine = __commonJS({
         if (this.stateOverride === "hostname") {
           return false;
         }
-      } else if (isNaN(c2) || c2 === 47 || c2 === 63 || c2 === 35 || isSpecial(this.url) && c2 === 92) {
+      } else if (isNaN(c3) || c3 === 47 || c3 === 63 || c3 === 35 || isSpecial(this.url) && c3 === 92) {
         --this.pointer;
         if (isSpecial(this.url) && this.buffer === "") {
           this.parseError = true;
@@ -23068,19 +23068,19 @@ var require_url_state_machine = __commonJS({
           return false;
         }
       } else {
-        if (c2 === 91) {
+        if (c3 === 91) {
           this.arrFlag = true;
-        } else if (c2 === 93) {
+        } else if (c3 === 93) {
           this.arrFlag = false;
         }
         this.buffer += cStr;
       }
       return true;
     };
-    URLStateMachine.prototype["parse port"] = function parsePort(c2, cStr) {
-      if (isASCIIDigit(c2)) {
+    URLStateMachine.prototype["parse port"] = function parsePort(c3, cStr) {
+      if (isASCIIDigit(c3)) {
         this.buffer += cStr;
-      } else if (isNaN(c2) || c2 === 47 || c2 === 63 || c2 === 35 || isSpecial(this.url) && c2 === 92 || this.stateOverride) {
+      } else if (isNaN(c3) || c3 === 47 || c3 === 63 || c3 === 35 || isSpecial(this.url) && c3 === 92 || this.stateOverride) {
         if (this.buffer !== "") {
           const port = parseInt(this.buffer);
           if (port > Math.pow(2, 16) - 1) {
@@ -23102,24 +23102,24 @@ var require_url_state_machine = __commonJS({
       return true;
     };
     var fileOtherwiseCodePoints = /* @__PURE__ */ new Set([47, 92, 63, 35]);
-    URLStateMachine.prototype["parse file"] = function parseFile(c2) {
+    URLStateMachine.prototype["parse file"] = function parseFile(c3) {
       this.url.scheme = "file";
-      if (c2 === 47 || c2 === 92) {
-        if (c2 === 92) {
+      if (c3 === 47 || c3 === 92) {
+        if (c3 === 92) {
           this.parseError = true;
         }
         this.state = "file slash";
       } else if (this.base !== null && this.base.scheme === "file") {
-        if (isNaN(c2)) {
+        if (isNaN(c3)) {
           this.url.host = this.base.host;
           this.url.path = this.base.path.slice();
           this.url.query = this.base.query;
-        } else if (c2 === 63) {
+        } else if (c3 === 63) {
           this.url.host = this.base.host;
           this.url.path = this.base.path.slice();
           this.url.query = "";
           this.state = "query";
-        } else if (c2 === 35) {
+        } else if (c3 === 35) {
           this.url.host = this.base.host;
           this.url.path = this.base.path.slice();
           this.url.query = this.base.query;
@@ -23127,7 +23127,7 @@ var require_url_state_machine = __commonJS({
           this.state = "fragment";
         } else {
           if (this.input.length - this.pointer - 1 === 0 || // remaining consists of 0 code points
-          !isWindowsDriveLetterCodePoints(c2, this.input[this.pointer + 1]) || this.input.length - this.pointer - 1 >= 2 && // remaining has at least 2 code points
+          !isWindowsDriveLetterCodePoints(c3, this.input[this.pointer + 1]) || this.input.length - this.pointer - 1 >= 2 && // remaining has at least 2 code points
           !fileOtherwiseCodePoints.has(this.input[this.pointer + 2])) {
             this.url.host = this.base.host;
             this.url.path = this.base.path.slice();
@@ -23144,9 +23144,9 @@ var require_url_state_machine = __commonJS({
       }
       return true;
     };
-    URLStateMachine.prototype["parse file slash"] = function parseFileSlash(c2) {
-      if (c2 === 47 || c2 === 92) {
-        if (c2 === 92) {
+    URLStateMachine.prototype["parse file slash"] = function parseFileSlash(c3) {
+      if (c3 === 47 || c3 === 92) {
+        if (c3 === 92) {
           this.parseError = true;
         }
         this.state = "file host";
@@ -23163,8 +23163,8 @@ var require_url_state_machine = __commonJS({
       }
       return true;
     };
-    URLStateMachine.prototype["parse file host"] = function parseFileHost(c2, cStr) {
-      if (isNaN(c2) || c2 === 47 || c2 === 92 || c2 === 63 || c2 === 35) {
+    URLStateMachine.prototype["parse file host"] = function parseFileHost(c3, cStr) {
+      if (isNaN(c3) || c3 === 47 || c3 === 92 || c3 === 63 || c3 === 35) {
         --this.pointer;
         if (!this.stateOverride && isWindowsDriveLetterString(this.buffer)) {
           this.parseError = true;
@@ -23195,40 +23195,40 @@ var require_url_state_machine = __commonJS({
       }
       return true;
     };
-    URLStateMachine.prototype["parse path start"] = function parsePathStart(c2) {
+    URLStateMachine.prototype["parse path start"] = function parsePathStart(c3) {
       if (isSpecial(this.url)) {
-        if (c2 === 92) {
+        if (c3 === 92) {
           this.parseError = true;
         }
         this.state = "path";
-        if (c2 !== 47 && c2 !== 92) {
+        if (c3 !== 47 && c3 !== 92) {
           --this.pointer;
         }
-      } else if (!this.stateOverride && c2 === 63) {
+      } else if (!this.stateOverride && c3 === 63) {
         this.url.query = "";
         this.state = "query";
-      } else if (!this.stateOverride && c2 === 35) {
+      } else if (!this.stateOverride && c3 === 35) {
         this.url.fragment = "";
         this.state = "fragment";
-      } else if (c2 !== void 0) {
+      } else if (c3 !== void 0) {
         this.state = "path";
-        if (c2 !== 47) {
+        if (c3 !== 47) {
           --this.pointer;
         }
       }
       return true;
     };
-    URLStateMachine.prototype["parse path"] = function parsePath(c2) {
-      if (isNaN(c2) || c2 === 47 || isSpecial(this.url) && c2 === 92 || !this.stateOverride && (c2 === 63 || c2 === 35)) {
-        if (isSpecial(this.url) && c2 === 92) {
+    URLStateMachine.prototype["parse path"] = function parsePath(c3) {
+      if (isNaN(c3) || c3 === 47 || isSpecial(this.url) && c3 === 92 || !this.stateOverride && (c3 === 63 || c3 === 35)) {
+        if (isSpecial(this.url) && c3 === 92) {
           this.parseError = true;
         }
         if (isDoubleDot(this.buffer)) {
           shortenPath(this.url);
-          if (c2 !== 47 && !(isSpecial(this.url) && c2 === 92)) {
+          if (c3 !== 47 && !(isSpecial(this.url) && c3 === 92)) {
             this.url.path.push("");
           }
-        } else if (isSingleDot(this.buffer) && c2 !== 47 && !(isSpecial(this.url) && c2 === 92)) {
+        } else if (isSingleDot(this.buffer) && c3 !== 47 && !(isSpecial(this.url) && c3 === 92)) {
           this.url.path.push("");
         } else if (!isSingleDot(this.buffer)) {
           if (this.url.scheme === "file" && this.url.path.length === 0 && isWindowsDriveLetterString(this.buffer)) {
@@ -23241,50 +23241,50 @@ var require_url_state_machine = __commonJS({
           this.url.path.push(this.buffer);
         }
         this.buffer = "";
-        if (this.url.scheme === "file" && (c2 === void 0 || c2 === 63 || c2 === 35)) {
+        if (this.url.scheme === "file" && (c3 === void 0 || c3 === 63 || c3 === 35)) {
           while (this.url.path.length > 1 && this.url.path[0] === "") {
             this.parseError = true;
             this.url.path.shift();
           }
         }
-        if (c2 === 63) {
+        if (c3 === 63) {
           this.url.query = "";
           this.state = "query";
         }
-        if (c2 === 35) {
+        if (c3 === 35) {
           this.url.fragment = "";
           this.state = "fragment";
         }
       } else {
-        if (c2 === 37 && (!isASCIIHex(this.input[this.pointer + 1]) || !isASCIIHex(this.input[this.pointer + 2]))) {
+        if (c3 === 37 && (!isASCIIHex(this.input[this.pointer + 1]) || !isASCIIHex(this.input[this.pointer + 2]))) {
           this.parseError = true;
         }
-        this.buffer += percentEncodeChar(c2, isPathPercentEncode);
+        this.buffer += percentEncodeChar(c3, isPathPercentEncode);
       }
       return true;
     };
-    URLStateMachine.prototype["parse cannot-be-a-base-URL path"] = function parseCannotBeABaseURLPath(c2) {
-      if (c2 === 63) {
+    URLStateMachine.prototype["parse cannot-be-a-base-URL path"] = function parseCannotBeABaseURLPath(c3) {
+      if (c3 === 63) {
         this.url.query = "";
         this.state = "query";
-      } else if (c2 === 35) {
+      } else if (c3 === 35) {
         this.url.fragment = "";
         this.state = "fragment";
       } else {
-        if (!isNaN(c2) && c2 !== 37) {
+        if (!isNaN(c3) && c3 !== 37) {
           this.parseError = true;
         }
-        if (c2 === 37 && (!isASCIIHex(this.input[this.pointer + 1]) || !isASCIIHex(this.input[this.pointer + 2]))) {
+        if (c3 === 37 && (!isASCIIHex(this.input[this.pointer + 1]) || !isASCIIHex(this.input[this.pointer + 2]))) {
           this.parseError = true;
         }
-        if (!isNaN(c2)) {
-          this.url.path[0] = this.url.path[0] + percentEncodeChar(c2, isC0ControlPercentEncode);
+        if (!isNaN(c3)) {
+          this.url.path[0] = this.url.path[0] + percentEncodeChar(c3, isC0ControlPercentEncode);
         }
       }
       return true;
     };
-    URLStateMachine.prototype["parse query"] = function parseQuery(c2, cStr) {
-      if (isNaN(c2) || !this.stateOverride && c2 === 35) {
+    URLStateMachine.prototype["parse query"] = function parseQuery(c3, cStr) {
+      if (isNaN(c3) || !this.stateOverride && c3 === 35) {
         if (!isSpecial(this.url) || this.url.scheme === "ws" || this.url.scheme === "wss") {
           this.encodingOverride = "utf-8";
         }
@@ -23297,27 +23297,27 @@ var require_url_state_machine = __commonJS({
           }
         }
         this.buffer = "";
-        if (c2 === 35) {
+        if (c3 === 35) {
           this.url.fragment = "";
           this.state = "fragment";
         }
       } else {
-        if (c2 === 37 && (!isASCIIHex(this.input[this.pointer + 1]) || !isASCIIHex(this.input[this.pointer + 2]))) {
+        if (c3 === 37 && (!isASCIIHex(this.input[this.pointer + 1]) || !isASCIIHex(this.input[this.pointer + 2]))) {
           this.parseError = true;
         }
         this.buffer += cStr;
       }
       return true;
     };
-    URLStateMachine.prototype["parse fragment"] = function parseFragment(c2) {
-      if (isNaN(c2)) {
-      } else if (c2 === 0) {
+    URLStateMachine.prototype["parse fragment"] = function parseFragment(c3) {
+      if (isNaN(c3)) {
+      } else if (c3 === 0) {
         this.parseError = true;
       } else {
-        if (c2 === 37 && (!isASCIIHex(this.input[this.pointer + 1]) || !isASCIIHex(this.input[this.pointer + 2]))) {
+        if (c3 === 37 && (!isASCIIHex(this.input[this.pointer + 1]) || !isASCIIHex(this.input[this.pointer + 2]))) {
           this.parseError = true;
         }
-        this.url.fragment += percentEncodeChar(c2, isC0ControlPercentEncode);
+        this.url.fragment += percentEncodeChar(c3, isC0ControlPercentEncode);
       }
       return true;
     };
@@ -25046,16 +25046,16 @@ var require_constants = __commonJS({
 // node_modules/node-gyp-build/node-gyp-build.js
 var require_node_gyp_build = __commonJS({
   "node_modules/node-gyp-build/node-gyp-build.js"(exports, module) {
-    var fs9 = __require("fs");
-    var path9 = __require("path");
-    var os7 = __require("os");
+    var fs11 = __require("fs");
+    var path10 = __require("path");
+    var os8 = __require("os");
     var runtimeRequire = typeof __webpack_require__ === "function" ? __non_webpack_require__ : __require;
     var vars = process.config && process.config.variables || {};
     var prebuildsOnly = !!process.env.PREBUILDS_ONLY;
     var abi2 = process.versions.modules;
     var runtime = isElectron() ? "electron" : isNwjs() ? "node-webkit" : "node";
-    var arch = process.env.npm_config_arch || os7.arch();
-    var platform = process.env.npm_config_platform || os7.platform();
+    var arch = process.env.npm_config_arch || os8.arch();
+    var platform = process.env.npm_config_platform || os8.platform();
     var libc = process.env.LIBC || (isAlpine(platform) ? "musl" : "glibc");
     var armv = process.env.ARM_VERSION || (arch === "arm64" ? "8" : vars.arm_version) || "";
     var uv = (process.versions.uv || "").split(".")[0];
@@ -25064,21 +25064,21 @@ var require_node_gyp_build = __commonJS({
       return runtimeRequire(load.resolve(dir));
     }
     load.resolve = load.path = function(dir) {
-      dir = path9.resolve(dir || ".");
+      dir = path10.resolve(dir || ".");
       try {
-        var name = runtimeRequire(path9.join(dir, "package.json")).name.toUpperCase().replace(/-/g, "_");
+        var name = runtimeRequire(path10.join(dir, "package.json")).name.toUpperCase().replace(/-/g, "_");
         if (process.env[name + "_PREBUILD"]) dir = process.env[name + "_PREBUILD"];
       } catch (err) {
       }
       if (!prebuildsOnly) {
-        var release = getFirst(path9.join(dir, "build/Release"), matchBuild);
+        var release = getFirst(path10.join(dir, "build/Release"), matchBuild);
         if (release) return release;
-        var debug = getFirst(path9.join(dir, "build/Debug"), matchBuild);
+        var debug = getFirst(path10.join(dir, "build/Debug"), matchBuild);
         if (debug) return debug;
       }
       var prebuild = resolve(dir);
       if (prebuild) return prebuild;
-      var nearby = resolve(path9.dirname(process.execPath));
+      var nearby = resolve(path10.dirname(process.execPath));
       if (nearby) return nearby;
       var target = [
         "platform=" + platform,
@@ -25095,26 +25095,26 @@ var require_node_gyp_build = __commonJS({
       ].filter(Boolean).join(" ");
       throw new Error("No native build was found for " + target + "\n    loaded from: " + dir + "\n");
       function resolve(dir2) {
-        var tuples = readdirSync(path9.join(dir2, "prebuilds")).map(parseTuple);
+        var tuples = readdirSync(path10.join(dir2, "prebuilds")).map(parseTuple);
         var tuple = tuples.filter(matchTuple(platform, arch)).sort(compareTuples)[0];
         if (!tuple) return;
-        var prebuilds = path9.join(dir2, "prebuilds", tuple.name);
+        var prebuilds = path10.join(dir2, "prebuilds", tuple.name);
         var parsed = readdirSync(prebuilds).map(parseTags);
         var candidates = parsed.filter(matchTags(runtime, abi2));
         var winner = candidates.sort(compareTags(runtime))[0];
-        if (winner) return path9.join(prebuilds, winner.file);
+        if (winner) return path10.join(prebuilds, winner.file);
       }
     };
     function readdirSync(dir) {
       try {
-        return fs9.readdirSync(dir);
+        return fs11.readdirSync(dir);
       } catch (err) {
         return [];
       }
     }
     function getFirst(dir, filter) {
       var files = readdirSync(dir).filter(filter);
-      return files[0] && path9.join(dir, files[0]);
+      return files[0] && path10.join(dir, files[0]);
     }
     function matchBuild(name) {
       return /\.node$/.test(name);
@@ -25201,7 +25201,7 @@ var require_node_gyp_build = __commonJS({
       return typeof window !== "undefined" && window.process && window.process.type === "renderer";
     }
     function isAlpine(platform2) {
-      return platform2 === "linux" && fs9.existsSync("/etc/alpine-release");
+      return platform2 === "linux" && fs11.existsSync("/etc/alpine-release");
     }
     load.parseTags = parseTags;
     load.matchTags = matchTags;
@@ -30699,38 +30699,38 @@ var require_sha3 = __commonJS({
         state[blockLen - 1] ^= 128;
         this.keccak();
       }
-      writeInto(out2) {
+      writeInto(out3) {
         (0, utils_ts_1.aexists)(this, false);
-        (0, utils_ts_1.abytes)(out2);
+        (0, utils_ts_1.abytes)(out3);
         this.finish();
         const bufferOut = this.state;
         const { blockLen } = this;
-        for (let pos = 0, len = out2.length; pos < len; ) {
+        for (let pos = 0, len = out3.length; pos < len; ) {
           if (this.posOut >= blockLen)
             this.keccak();
           const take = Math.min(blockLen - this.posOut, len - pos);
-          out2.set(bufferOut.subarray(this.posOut, this.posOut + take), pos);
+          out3.set(bufferOut.subarray(this.posOut, this.posOut + take), pos);
           this.posOut += take;
           pos += take;
         }
-        return out2;
+        return out3;
       }
-      xofInto(out2) {
+      xofInto(out3) {
         if (!this.enableXOF)
           throw new Error("XOF is not possible for this instance");
-        return this.writeInto(out2);
+        return this.writeInto(out3);
       }
       xof(bytes) {
         (0, utils_ts_1.anumber)(bytes);
         return this.xofInto(new Uint8Array(bytes));
       }
-      digestInto(out2) {
-        (0, utils_ts_1.aoutput)(out2, this);
+      digestInto(out3) {
+        (0, utils_ts_1.aoutput)(out3, this);
         if (this.finished)
           throw new Error("digest() was already called");
-        this.writeInto(out2);
+        this.writeInto(out3);
         this.destroy();
-        return out2;
+        return out3;
       }
       digest() {
         return this.digestInto(new Uint8Array(this.outputLen));
@@ -30806,19 +30806,19 @@ var require_hmac = __commonJS({
         this.iHash.update(buf);
         return this;
       }
-      digestInto(out2) {
+      digestInto(out3) {
         (0, utils_ts_1.aexists)(this);
-        (0, utils_ts_1.abytes)(out2, this.outputLen);
+        (0, utils_ts_1.abytes)(out3, this.outputLen);
         this.finished = true;
-        this.iHash.digestInto(out2);
-        this.oHash.update(out2);
-        this.oHash.digestInto(out2);
+        this.iHash.digestInto(out3);
+        this.oHash.update(out3);
+        this.oHash.digestInto(out3);
         this.destroy();
       }
       digest() {
-        const out2 = new Uint8Array(this.oHash.outputLen);
-        this.digestInto(out2);
-        return out2;
+        const out3 = new Uint8Array(this.oHash.outputLen);
+        this.digestInto(out3);
+        return out3;
       }
       _cloneInto(to) {
         to || (to = Object.create(Object.getPrototypeOf(this), {}));
@@ -30873,9 +30873,9 @@ var require_weierstrass = __commonJS({
     function _splitEndoScalar(k, basis, n) {
       const [[a1, b1], [a2, b2]] = basis;
       const c1 = divNearest3(b2 * k, n);
-      const c2 = divNearest3(-b1 * k, n);
-      let k1 = k - c1 * a1 - c2 * a2;
-      let k2 = -c1 * b1 - c2 * b2;
+      const c22 = divNearest3(-b1 * k, n);
+      let k1 = k - c1 * a1 - c22 * a2;
+      let k2 = -c1 * b1 - c22 * b2;
       const k1neg = k1 < _0n12;
       const k2neg = k2 < _0n12;
       if (k1neg)
@@ -31489,12 +31489,12 @@ var require_weierstrass = __commonJS({
       const c1 = l;
       const _2n_pow_c1_1 = _2n8 << c1 - _1n12 - _1n12;
       const _2n_pow_c1 = _2n_pow_c1_1 * _2n8;
-      const c2 = (q - _1n12) / _2n_pow_c1;
-      const c3 = (c2 - _1n12) / _2n8;
+      const c22 = (q - _1n12) / _2n_pow_c1;
+      const c3 = (c22 - _1n12) / _2n8;
       const c4 = _2n_pow_c1 - _1n12;
       const c5 = _2n_pow_c1_1;
-      const c6 = Fp.pow(Z, c2);
-      const c7 = Fp.pow(Z, (c2 + _1n12) / _2n8);
+      const c6 = Fp.pow(Z, c22);
+      const c7 = Fp.pow(Z, (c22 + _1n12) / _2n8);
       let sqrtRatio = (u, v) => {
         let tv1 = c6;
         let tv2 = Fp.pow(v, c4);
@@ -31527,14 +31527,14 @@ var require_weierstrass = __commonJS({
       };
       if (Fp.ORDER % _4n5 === _3n5) {
         const c12 = (Fp.ORDER - _3n5) / _4n5;
-        const c22 = Fp.sqrt(Fp.neg(Z));
+        const c23 = Fp.sqrt(Fp.neg(Z));
         sqrtRatio = (u, v) => {
           let tv1 = Fp.sqr(v);
           const tv2 = Fp.mul(u, v);
           tv1 = Fp.mul(tv1, tv2);
           let y1 = Fp.pow(tv1, c12);
           y1 = Fp.mul(y1, tv2);
-          const y2 = Fp.mul(y1, c22);
+          const y2 = Fp.mul(y1, c23);
           const tv3 = Fp.mul(Fp.sqr(y1), v);
           const isQR = Fp.eql(tv3, u);
           let y = Fp.cmov(y2, y1, isQR);
@@ -31930,50 +31930,50 @@ var require_weierstrass = __commonJS({
         hash: hash3
       });
     }
-    function weierstrassPoints3(c2) {
-      const { CURVE, curveOpts } = _weierstrass_legacy_opts_to_new(c2);
+    function weierstrassPoints3(c3) {
+      const { CURVE, curveOpts } = _weierstrass_legacy_opts_to_new(c3);
       const Point2 = weierstrassN(CURVE, curveOpts);
-      return _weierstrass_new_output_to_legacy(c2, Point2);
+      return _weierstrass_new_output_to_legacy(c3, Point2);
     }
-    function _weierstrass_legacy_opts_to_new(c2) {
+    function _weierstrass_legacy_opts_to_new(c3) {
       const CURVE = {
-        a: c2.a,
-        b: c2.b,
-        p: c2.Fp.ORDER,
-        n: c2.n,
-        h: c2.h,
-        Gx: c2.Gx,
-        Gy: c2.Gy
+        a: c3.a,
+        b: c3.b,
+        p: c3.Fp.ORDER,
+        n: c3.n,
+        h: c3.h,
+        Gx: c3.Gx,
+        Gy: c3.Gy
       };
-      const Fp = c2.Fp;
-      let allowedLengths = c2.allowedPrivateKeyLengths ? Array.from(new Set(c2.allowedPrivateKeyLengths.map((l) => Math.ceil(l / 2)))) : void 0;
+      const Fp = c3.Fp;
+      let allowedLengths = c3.allowedPrivateKeyLengths ? Array.from(new Set(c3.allowedPrivateKeyLengths.map((l) => Math.ceil(l / 2)))) : void 0;
       const Fn = (0, modular_ts_1.Field)(CURVE.n, {
-        BITS: c2.nBitLength,
+        BITS: c3.nBitLength,
         allowedLengths,
-        modFromBytes: c2.wrapPrivateKey
+        modFromBytes: c3.wrapPrivateKey
       });
       const curveOpts = {
         Fp,
         Fn,
-        allowInfinityPoint: c2.allowInfinityPoint,
-        endo: c2.endo,
-        isTorsionFree: c2.isTorsionFree,
-        clearCofactor: c2.clearCofactor,
-        fromBytes: c2.fromBytes,
-        toBytes: c2.toBytes
+        allowInfinityPoint: c3.allowInfinityPoint,
+        endo: c3.endo,
+        isTorsionFree: c3.isTorsionFree,
+        clearCofactor: c3.clearCofactor,
+        fromBytes: c3.fromBytes,
+        toBytes: c3.toBytes
       };
       return { CURVE, curveOpts };
     }
-    function _ecdsa_legacy_opts_to_new(c2) {
-      const { CURVE, curveOpts } = _weierstrass_legacy_opts_to_new(c2);
+    function _ecdsa_legacy_opts_to_new(c3) {
+      const { CURVE, curveOpts } = _weierstrass_legacy_opts_to_new(c3);
       const ecdsaOpts = {
-        hmac: c2.hmac,
-        randomBytes: c2.randomBytes,
-        lowS: c2.lowS,
-        bits2int: c2.bits2int,
-        bits2int_modN: c2.bits2int_modN
+        hmac: c3.hmac,
+        randomBytes: c3.randomBytes,
+        lowS: c3.lowS,
+        bits2int: c3.bits2int,
+        bits2int_modN: c3.bits2int_modN
       };
-      return { CURVE, curveOpts, hash: c2.hash, ecdsaOpts };
+      return { CURVE, curveOpts, hash: c3.hash, ecdsaOpts };
     }
     function _legacyHelperEquat(Fp, a, b) {
       function weierstrassEquation(x) {
@@ -31983,14 +31983,14 @@ var require_weierstrass = __commonJS({
       }
       return weierstrassEquation;
     }
-    function _weierstrass_new_output_to_legacy(c2, Point2) {
+    function _weierstrass_new_output_to_legacy(c3, Point2) {
       const { Fp, Fn } = Point2;
       function isWithinCurveOrder(num2) {
         return (0, utils_ts_1.inRange)(num2, _1n12, Fn.ORDER);
       }
-      const weierstrassEquation = _legacyHelperEquat(Fp, c2.a, c2.b);
+      const weierstrassEquation = _legacyHelperEquat(Fp, c3.a, c3.b);
       return Object.assign({}, {
-        CURVE: c2,
+        CURVE: c3,
         Point: Point2,
         ProjectivePoint: Point2,
         normPrivateKeyToScalar: (key) => _normFnElement(Fn, key),
@@ -31998,18 +31998,18 @@ var require_weierstrass = __commonJS({
         isWithinCurveOrder
       });
     }
-    function _ecdsa_new_output_to_legacy(c2, _ecdsa) {
+    function _ecdsa_new_output_to_legacy(c3, _ecdsa) {
       const Point2 = _ecdsa.Point;
       return Object.assign({}, _ecdsa, {
         ProjectivePoint: Point2,
-        CURVE: Object.assign({}, c2, (0, modular_ts_1.nLength)(Point2.Fn.ORDER, Point2.Fn.BITS))
+        CURVE: Object.assign({}, c3, (0, modular_ts_1.nLength)(Point2.Fn.ORDER, Point2.Fn.BITS))
       });
     }
-    function weierstrass3(c2) {
-      const { CURVE, curveOpts, hash: hash3, ecdsaOpts } = _ecdsa_legacy_opts_to_new(c2);
+    function weierstrass3(c3) {
+      const { CURVE, curveOpts, hash: hash3, ecdsaOpts } = _ecdsa_legacy_opts_to_new(c3);
       const Point2 = weierstrassN(CURVE, curveOpts);
       const signs = ecdsa(Point2, hash3, ecdsaOpts);
-      return _ecdsa_new_output_to_legacy(c2, signs);
+      return _ecdsa_new_output_to_legacy(c3, signs);
     }
   }
 });
@@ -32113,8 +32113,8 @@ var require_secp256k1 = __commonJS({
       if (!Fp.isValidNot0(x))
         throw new Error("invalid x: Fail if x \u2265 p");
       const xx = Fp.create(x * x);
-      const c2 = Fp.create(xx * x + BigInt(7));
-      let y = Fp.sqrt(c2);
+      const c3 = Fp.create(xx * x + BigInt(7));
+      let y = Fp.sqrt(c3);
       if (!hasEven(y))
         y = Fp.neg(y);
       const p = Pointk1.fromAffine({ x, y });
@@ -38025,10 +38025,10 @@ Message: ${transactionMessage}.
           commitment = configOrCommitment;
         } else if (configOrCommitment) {
           const {
-            commitment: c2,
+            commitment: c3,
             ...rest
           } = configOrCommitment;
-          commitment = c2;
+          commitment = c3;
           extra = rest;
         }
         const args = this._buildArgs([], commitment, "base64", extra);
@@ -41445,7 +41445,7 @@ process.on("warning", (warning) => {
 });
 
 // scripts/src/cli.mjs
-import readline2 from "node:readline";
+import readline3 from "node:readline";
 import { createRequire as createRequire2 } from "node:module";
 
 // scripts/src/lib/boolean-flag.mjs
@@ -41530,6 +41530,7 @@ function redact(text2) {
   s = s.replace(/\bak_[A-Za-z0-9_-]{8,}/g, "ak_<redacted>");
   s = s.replace(/\bac_(live|test)_[A-Za-z0-9_-]{8,}/g, "ac_$1_<redacted>");
   s = s.replace(/\bacbind_(live|test)_[A-Za-z0-9_-]{8,}/g, "acbind_$1_<redacted>");
+  s = s.replace(/\bgb_(live|test)_[A-Za-z0-9_-]{8,}/g, "gb_$1_<redacted>");
   s = s.replace(
     /\b(api[-_]?key|apikey|access[-_]?token|auth[-_]?token|secret|token|password|passwd|pwd)\b(\s*[:=]\s*)("?)[A-Za-z0-9._~+/=-]{6,}\3/gi,
     "$1$2<redacted>"
@@ -41569,15 +41570,15 @@ function redactDeep(value) {
   if (typeof value === "string") return redact(value);
   if (Array.isArray(value)) return value.map(redactDeep);
   if (value && typeof value === "object") {
-    const out2 = {};
+    const out3 = {};
     for (const [k, v] of Object.entries(value)) {
       if (/priv(ate)?[-_]?key|secret|mnemonic|seed/i.test(k)) {
-        out2[k] = "<redacted>";
+        out3[k] = "<redacted>";
         continue;
       }
-      out2[k] = redactDeep(v);
+      out3[k] = redactDeep(v);
     }
-    return out2;
+    return out3;
   }
   return value;
 }
@@ -41630,37 +41631,37 @@ function usage(message) {
   fail({ code: "USAGE", message }, "USAGE", EXIT_USAGE);
 }
 function parseArgs(argv) {
-  const out2 = { _: [] };
+  const out3 = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith("--")) {
       const key = a.slice(2).split("=", 1)[0];
       if (["send", "confirm", "dry-run"].includes(key)) {
         const flag = booleanFlag(argv, i, SkillError);
-        out2[key] = flag.enabled;
+        out3[key] = flag.enabled;
         i = flag.index;
         continue;
       }
       if (a.includes("=")) {
-        out2[key] = a.slice(a.indexOf("=") + 1);
+        out3[key] = a.slice(a.indexOf("=") + 1);
         continue;
       }
       const next = argv[i + 1];
       if (next === void 0 || next.startsWith("--")) {
-        out2[key] = true;
+        out3[key] = true;
       } else {
-        out2[key] = next;
+        out3[key] = next;
         i++;
       }
     } else {
-      out2._.push(a);
+      out3._.push(a);
     }
   }
-  const hasNamedTarget = ["rozo-payment-id", "link-id", "url", "invoice-id"].some((key) => key in out2);
-  if (out2._.length > (hasNamedTarget ? 0 : 1)) {
+  const hasNamedTarget = ["rozo-payment-id", "link-id", "url", "invoice-id"].some((key) => key in out3);
+  if (out3._.length > (hasNamedTarget ? 0 : 1)) {
     throw new SkillError("BAD_VALUE", "Unexpected additional command argument.");
   }
-  return out2;
+  return out3;
 }
 var SkillError = class extends Error {
   constructor(code, message, details) {
@@ -41954,7 +41955,7 @@ function parsePaymentUri(uri) {
   const m = /^zcash:([0-9a-z]+)\?([^#]*)$/i.exec(uri.trim());
   if (!m) return null;
   const address = m[1];
-  const out2 = { address, amount: null, memo: null };
+  const out3 = { address, amount: null, memo: null };
   const seen = /* @__PURE__ */ new Set();
   for (const part of m[2].split("&")) {
     if (!part) return null;
@@ -41966,16 +41967,16 @@ function parsePaymentUri(uri) {
     seen.add(key);
     if (key === "amount") {
       if (!/^\d+(\.\d{1,8})?$/.test(value)) return null;
-      out2.amount = value;
+      out3.amount = value;
     } else if (key === "memo") {
       if (!/^[A-Za-z0-9_-]{1,684}$/.test(value)) return null;
-      out2.memo = value;
+      out3.memo = value;
     } else {
       return null;
     }
   }
-  if (out2.amount === null) return null;
-  return out2;
+  if (out3.amount === null) return null;
+  return out3;
 }
 function sameDecimal(a, b) {
   const norm = (v) => {
@@ -42191,12 +42192,12 @@ var CliError = class extends Error {
   }
 };
 function listPresets() {
-  const out2 = [];
+  const out3 = [];
   for (const s of SUPPORTED_SOURCES) {
     const chain = PRESET_CHAIN[s.chainId];
-    for (const token of s.tokens) out2.push(`${token.toLowerCase()}-${chain}`);
+    for (const token of s.tokens) out3.push(`${token.toLowerCase()}-${chain}`);
   }
-  return out2;
+  return out3;
 }
 function resolvePreset(preset) {
   let raw = String(preset ?? "").trim().toLowerCase();
@@ -42534,6 +42535,8 @@ USAGE
   node scripts/dist/cli.js resume <rozoPaymentId>
   node scripts/dist/cli.js merchants [--find <name|domain>]   (services you can pay; read-only)
   node scripts/dist/cli.js x402 <topup|pay|balance>      (pay any x402 API; see x402 --help)
+  node scripts/dist/cli.js gift <search|product|quote|buy|status|orders|login>
+                                       (gift cards, by invitation; see gift --help)
 
 Other routes: on-chain BTC, USDT/TRX on TRON, USDT/Gram on TON, USDC on Arc,
 USDT/USDC on Celo, and transparent ZEC have dedicated Checkout web pages.
@@ -42863,7 +42866,7 @@ function nativeDepositWarnings({ tokenSymbol, chainId }) {
 }
 function nativeCoinsForFamily(family, isOffered = null) {
   return Object.values(NATIVE_COINS).filter(
-    (c2) => chainFamily(c2.chainId) === family && (typeof isOffered !== "function" || isOffered(c2.chainId, c2.symbol))
+    (c3) => chainFamily(c3.chainId) === family && (typeof isOffered !== "function" || isOffered(c3.chainId, c3.symbol))
   );
 }
 async function rpcCall(fetchImpl, url, method, params, signal) {
@@ -42891,7 +42894,7 @@ async function fetchNativeBalance({
   timeoutMs = NATIVE_BALANCE_TIMEOUT_MS,
   env = process.env
 }) {
-  const coin = Object.values(NATIVE_COINS).find((c2) => c2.chainId === String(chainId));
+  const coin = Object.values(NATIVE_COINS).find((c3) => c3.chainId === String(chainId));
   if (!coin) return { ok: false, chainId: String(chainId), reason: "not a native coin chain" };
   const base = { chainId: coin.chainId, tokenSymbol: coin.symbol, decimals: coin.decimals };
   let url;
@@ -42928,7 +42931,7 @@ async function fetchNativeBalance({
 }
 async function fetchNativeBalances({ address, family, isOffered = null, ...rest }) {
   const coins = nativeCoinsForFamily(family, isOffered);
-  return Promise.all(coins.map((c2) => fetchNativeBalance({ chainId: c2.chainId, address, ...rest })));
+  return Promise.all(coins.map((c3) => fetchNativeBalance({ chainId: c3.chainId, address, ...rest })));
 }
 function assessNative({ balanceAtomic, headroomAtomic, amountAtomic = null }) {
   if (amountAtomic === null || amountAtomic === void 0) {
@@ -43000,7 +43003,7 @@ function buildBalanceRequest({ family, address, usdRequired }) {
 function parsePaymentOptions(json) {
   const data = Array.isArray(json) ? json[0]?.result?.data : json?.result?.data ?? json?.data;
   if (!Array.isArray(data)) return [];
-  const out2 = [];
+  const out3 = [];
   for (const o of data) {
     const token = o?.balance?.token ?? o?.required?.token;
     const chainId = token?.chainId;
@@ -43008,7 +43011,7 @@ function parsePaymentOptions(json) {
     if (chainId === void 0 || !symbol) continue;
     const balanceUsd = Number(o?.balance?.usd);
     const requiredUsd = Number(o?.required?.usd);
-    out2.push({
+    out3.push({
       chainId: String(chainId),
       tokenSymbol: String(symbol).toUpperCase(),
       balanceUsd: Number.isFinite(balanceUsd) ? balanceUsd : null,
@@ -43018,7 +43021,7 @@ function parsePaymentOptions(json) {
       disabledReason: o?.disabledReason ?? null
     });
   }
-  return out2;
+  return out3;
 }
 function markPickerOptions(pickerOptions, { family = null, options = [], native = [], ok = true } = {}) {
   const index2 = /* @__PURE__ */ new Map();
@@ -43438,12 +43441,12 @@ function readPrefs() {
     return null;
   }
   if (!doc || typeof doc !== "object" || Array.isArray(doc)) return null;
-  const out2 = {};
+  const out3 = {};
   for (const k of ALLOWED) {
     const v = doc[k];
-    if (typeof v === "string" && v.trim()) out2[k] = v.trim();
+    if (typeof v === "string" && v.trim()) out3[k] = v.trim();
   }
-  return Object.keys(out2).length ? out2 : null;
+  return Object.keys(out3).length ? out3 : null;
 }
 function savePrefs(update, { installIdIfAbsent } = {}) {
   try {
@@ -49971,7 +49974,7 @@ function tonelliShanks2(P) {
     if (FpLegendre2(Fp, n) !== 1)
       throw new Error("Cannot find square root");
     let M = S;
-    let c2 = Fp.mul(Fp.ONE, cc);
+    let c3 = Fp.mul(Fp.ONE, cc);
     let t = Fp.pow(n, Q);
     let R = Fp.pow(n, Q1div2);
     while (!Fp.eql(t, Fp.ONE)) {
@@ -49986,10 +49989,10 @@ function tonelliShanks2(P) {
           throw new Error("Cannot find square root");
       }
       const exponent = _1n8 << BigInt(M - i - 1);
-      const b = Fp.pow(c2, exponent);
+      const b = Fp.pow(c3, exponent);
       M = i;
-      c2 = Fp.sqr(b);
-      t = Fp.mul(t, c2);
+      c3 = Fp.sqr(b);
+      t = Fp.mul(t, c3);
       R = Fp.mul(R, b);
     }
     return R;
@@ -50137,7 +50140,7 @@ function Field2(ORDER, bitLen3, isLE2 = false, redef = {}) {
     invertBatch: (lst) => FpInvertBatch2(f, lst),
     // We can't move this out because Fp6, Fp12 implement it
     // and it's unclear what to return in there.
-    cmov: (a, b, c2) => c2 ? b : a
+    cmov: (a, b, c3) => c3 ? b : a
   });
   return Object.freeze(f);
 }
@@ -50199,11 +50202,11 @@ function calcOffsets2(n, window2, wOpts) {
   const offsetF = offsetStart;
   return { nextN, offset, isZero, isNeg, isNegF, offsetF };
 }
-function validateMSMPoints2(points, c2) {
+function validateMSMPoints2(points, c3) {
   if (!Array.isArray(points))
     throw new Error("array expected");
   points.forEach((p, i) => {
-    if (!(p instanceof c2))
+    if (!(p instanceof c3))
       throw new Error("invalid point at index " + i);
   });
 }
@@ -50220,14 +50223,14 @@ var pointWindowSizes2 = /* @__PURE__ */ new WeakMap();
 function getW2(P) {
   return pointWindowSizes2.get(P) || 1;
 }
-function wNAF2(c2, bits) {
+function wNAF2(c3, bits) {
   return {
     constTimeNegate: constTimeNegate2,
     hasPrecomputes(elm) {
       return getW2(elm) !== 1;
     },
     // non-const time multiplication ladder
-    unsafeLadder(elm, n, p = c2.ZERO) {
+    unsafeLadder(elm, n, p = c3.ZERO) {
       let d = elm;
       while (n > _0n9) {
         if (n & _1n9)
@@ -50273,8 +50276,8 @@ function wNAF2(c2, bits) {
      * @returns real and fake (for const-time) points
      */
     wNAF(W, precomputes, n) {
-      let p = c2.ZERO;
-      let f = c2.BASE;
+      let p = c3.ZERO;
+      let f = c3.BASE;
       const wo = calcWOpts2(W, bits);
       for (let window2 = 0; window2 < wo.windows; window2++) {
         const { nextN, offset, isZero, isNeg, isNegF, offsetF } = calcOffsets2(n, window2, wo);
@@ -50295,7 +50298,7 @@ function wNAF2(c2, bits) {
      * @param acc accumulator point to add result of multiplication
      * @returns point
      */
-    wNAFUnsafe(W, precomputes, n, acc = c2.ZERO) {
+    wNAFUnsafe(W, precomputes, n, acc = c3.ZERO) {
       const wo = calcWOpts2(W, bits);
       for (let window2 = 0; window2 < wo.windows; window2++) {
         if (n === _0n9)
@@ -50340,14 +50343,14 @@ function wNAF2(c2, bits) {
     }
   };
 }
-function pippenger2(c2, fieldN, points, scalars) {
-  validateMSMPoints2(points, c2);
+function pippenger2(c3, fieldN, points, scalars) {
+  validateMSMPoints2(points, c3);
   validateMSMScalars2(scalars, fieldN);
   const plength = points.length;
   const slength = scalars.length;
   if (plength !== slength)
     throw new Error("arrays of points and scalars must have equal length");
-  const zero = c2.ZERO;
+  const zero = c3.ZERO;
   const wbits = bitLen2(BigInt(plength));
   let windowSize = 1;
   if (wbits > 12)
@@ -51348,9 +51351,9 @@ var secp256k12 = createCurve2({
       const b2 = a1;
       const POW_2_128 = BigInt("0x100000000000000000000000000000000");
       const c1 = divNearest2(b2 * k, n);
-      const c2 = divNearest2(-b1 * k, n);
-      let k1 = mod2(k - c1 * a1 - c2 * a2, n);
-      let k2 = mod2(-c1 * b1 - c2 * b2, n);
+      const c22 = divNearest2(-b1 * k, n);
+      let k1 = mod2(k - c1 * a1 - c22 * a2, n);
+      let k2 = mod2(-c1 * b1 - c22 * b2, n);
       const k1neg = k1 > POW_2_128;
       const k2neg = k2 > POW_2_128;
       if (k1neg)
@@ -54991,9 +54994,9 @@ function parseDotenv(text2) {
   return vars;
 }
 function filterAllowed(vars) {
-  const out2 = {};
-  for (const [k, v] of Object.entries(vars)) if (isAllowedKey(k)) out2[k] = v;
-  return out2;
+  const out3 = {};
+  for (const [k, v] of Object.entries(vars)) if (isAllowedKey(k)) out3[k] = v;
+  return out3;
 }
 function envFileCandidates({ cwd = process.cwd(), home = os3.homedir() } = {}) {
   const candidates = [path5.join(cwd, ".env")];
@@ -55163,11 +55166,11 @@ function decryptKeystoreV3(keystore, passphrase) {
   if (ks.version !== void 0 && Number(ks.version) !== 3) {
     throw new SkillError("BAD_KEYSTORE", `Unsupported keystore version ${ks.version}; expected 3.`);
   }
-  const c2 = ks.crypto;
-  const kdfparams = c2.kdfparams || {};
+  const c3 = ks.crypto;
+  const kdfparams = c3.kdfparams || {};
   const pass = Buffer.from(String(passphrase ?? ""), "utf8");
   let derived;
-  if (c2.kdf === "scrypt") {
+  if (c3.kdf === "scrypt") {
     const { n, r, p, dklen, salt } = kdfparams;
     if (!n || !r || !p || !dklen || !salt) {
       throw new SkillError("BAD_KEYSTORE", "The keystore scrypt parameters are incomplete.");
@@ -55180,7 +55183,7 @@ function decryptKeystoreV3(keystore, passphrase) {
       // far lower, so raise it with headroom rather than failing on a normal file.
       maxmem: 256 * n * r + 64 * 1024 * 1024
     });
-  } else if (c2.kdf === "pbkdf2") {
+  } else if (c3.kdf === "pbkdf2") {
     const { c: iterations, dklen, salt, prf } = kdfparams;
     if (prf && prf !== "hmac-sha256") {
       throw new SkillError("BAD_KEYSTORE", `Unsupported keystore PRF "${prf}".`);
@@ -55190,23 +55193,23 @@ function decryptKeystoreV3(keystore, passphrase) {
     }
     derived = crypto6.pbkdf2Sync(pass, Buffer.from(salt, "hex"), iterations, dklen, "sha256");
   } else {
-    throw new SkillError("BAD_KEYSTORE", `Unsupported keystore KDF "${c2.kdf}".`);
+    throw new SkillError("BAD_KEYSTORE", `Unsupported keystore KDF "${c3.kdf}".`);
   }
-  const ciphertext = Buffer.from(c2.ciphertext, "hex");
+  const ciphertext = Buffer.from(c3.ciphertext, "hex");
   const mac = keccak256(Buffer.concat([derived.subarray(16, 32), ciphertext])).slice(2);
-  if (!timingSafeEqualHex(mac, String(c2.mac || ""))) {
+  if (!timingSafeEqualHex(mac, String(c3.mac || ""))) {
     throw new SkillError(
       "KEYSTORE_BAD_PASSPHRASE",
       "Wrong passphrase for that keystore (the MAC did not verify)."
     );
   }
-  if (c2.cipher !== "aes-128-ctr") {
-    throw new SkillError("BAD_KEYSTORE", `Unsupported keystore cipher "${c2.cipher}".`);
+  if (c3.cipher !== "aes-128-ctr") {
+    throw new SkillError("BAD_KEYSTORE", `Unsupported keystore cipher "${c3.cipher}".`);
   }
   const decipher = crypto6.createDecipheriv(
     "aes-128-ctr",
     derived.subarray(0, 16),
-    Buffer.from(c2.cipherparams.iv, "hex")
+    Buffer.from(c3.cipherparams.iv, "hex")
   );
   const secret = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
   if (secret.length !== 32) {
@@ -55520,17 +55523,17 @@ function rawApiKey(env) {
 }
 function attributionIdentity(env = process.env, source) {
   if (attributionDisabled(env)) return {};
-  const out2 = {};
+  const out3 = {};
   try {
     if (env.ROZO_CHECKOUT_ANON_ID === "on" || source === "openclaw" || source === "openclaw-first-touch") {
       const id = getOrCreateInstallId();
-      if (isValidInstallId(id)) out2.install_id = id;
+      if (isValidInstallId(id)) out3.install_id = id;
     }
   } catch {
   }
   const raw = env.ROZO_CHECKOUT_ACCOUNT_ATTRIBUTION === "on" ? rawApiKey(env) : null;
-  if (raw) out2.account_hash = hashAccount(raw);
-  return out2;
+  if (raw) out3.account_hash = hashAccount(raw);
+  return out3;
 }
 
 // scripts/src/lib/api.mjs
@@ -56383,23 +56386,23 @@ async function main(argv) {
   }
   const snapshot2 = snapshotFromQuote(quote);
   const payability = derivePayable(snapshot2, now);
-  const nativeOffered = Object.values(NATIVE_COINS).map((c2) => ({
-    chainId: c2.chainId,
-    tokenSymbol: c2.symbol,
-    chain: chainName(c2.chainId),
+  const nativeOffered = Object.values(NATIVE_COINS).map((c3) => ({
+    chainId: c3.chainId,
+    tokenSymbol: c3.symbol,
+    chain: chainName(c3.chainId),
     offer: nativeOfferFor({
-      chainId: c2.chainId,
-      tokenSymbol: c2.symbol,
+      chainId: c3.chainId,
+      tokenSymbol: c3.symbol,
       supportedSources: quote?.supportedSources,
       nativeMinUsd: quote?.nativeMinUsd,
       nativeMaxUsd: quote?.nativeMaxUsd
     })
-  })).filter((c2) => c2.offer.ok).map((c2) => ({
-    chainId: c2.chainId,
-    tokenSymbol: c2.tokenSymbol,
-    chain: c2.chain,
-    minUsd: c2.offer.minUsd,
-    maxUsd: c2.offer.maxUsd
+  })).filter((c3) => c3.offer.ok).map((c3) => ({
+    chainId: c3.chainId,
+    tokenSymbol: c3.tokenSymbol,
+    chain: c3.chain,
+    minUsd: c3.offer.minUsd,
+    maxUsd: c3.offer.maxUsd
   }));
   const zecOffer = zecShieldedOfferFor({
     supportedSources: quote?.supportedSources,
@@ -56978,17 +56981,17 @@ function checkBitrefillExpiry(expiresAt, now = Date.now(), minMs = BITREFILL_MIN
     return { ...base, ok: false, code: "EXPIRY_UNPARSABLE", reason: "The Bitrefill invoice expiry is missing or unreadable.", effectiveDeadlineMs: null, msRemaining: null, msOfSlack: null };
   }
   const msRemaining = ms - now;
-  const out2 = { ...base, effectiveDeadlineMs: ms, msRemaining, msOfSlack: msRemaining - minMs };
-  if (msRemaining <= 0) return { ...out2, ok: false, code: "EXPIRED", reason: "The Bitrefill invoice has expired." };
+  const out3 = { ...base, effectiveDeadlineMs: ms, msRemaining, msOfSlack: msRemaining - minMs };
+  if (msRemaining <= 0) return { ...out3, ok: false, code: "EXPIRED", reason: "The Bitrefill invoice has expired." };
   if (msRemaining < minMs) {
     return {
-      ...out2,
+      ...out3,
       ok: false,
       code: "INVOICE_EXPIRING",
       reason: `Only ${Math.floor(msRemaining / 1e3)}s left on the Bitrefill invoice; at least ${Math.round(minMs / 6e4)} min is required. Create a fresh invoice.`
     };
   }
-  return { ...out2, ok: true, code: null, reason: null };
+  return { ...out3, ok: true, code: null, reason: null };
 }
 var EVM_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 var AMOUNT_RE = /^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/;
@@ -59551,16 +59554,16 @@ async function main8(argv) {
 function base58Encode(buf) {
   let num2 = 0n;
   for (const b of buf) num2 = num2 * 256n + BigInt(b);
-  let out2 = "";
+  let out3 = "";
   while (num2 > 0n) {
-    out2 = B58_ALPHABET[Number(num2 % 58n)] + out2;
+    out3 = B58_ALPHABET[Number(num2 % 58n)] + out3;
     num2 /= 58n;
   }
   for (const b of buf) {
-    if (b === 0) out2 = "1" + out2;
+    if (b === 0) out3 = "1" + out3;
     else break;
   }
-  return out2;
+  return out3;
 }
 async function run8(argv = process.argv.slice(2)) {
   return main8(argv);
@@ -59874,13 +59877,13 @@ function selectRequirement(challenge2, { budgetAtomic, prefer } = {}) {
     );
   }
   const classified = challenge2.accepts.map(classifyRequirement);
-  const supported = classified.filter((c2) => c2.supported).map((c2) => c2.option);
+  const supported = classified.filter((c3) => c3.supported).map((c3) => c3.option);
   if (supported.length === 0) {
-    const solanaOffered = classified.some((c2) => c2.network === NETWORK_SOLANA);
+    const solanaOffered = classified.some((c3) => c3.network === NETWORK_SOLANA);
     throw new SkillError(
       "X402_UNSUPPORTED",
       "This endpoint does not accept a payment Rozo can sign. Rozo pays with USDC on Base (eip155:8453, scheme exact) only." + (solanaOffered ? ` It offers USDC on Solana; the ${SOLANA_COMING_LATER}.` : ""),
-      { offered: classified.map((c2) => c2.reason ?? "supported") }
+      { offered: classified.map((c3) => c3.reason ?? "supported") }
     );
   }
   const within = supported.filter((o) => budgetAtomic === void 0 || o.amountAtomic <= budgetAtomic);
@@ -59990,8 +59993,8 @@ function isTransient(err) {
   const status = err.details?.httpStatus;
   return status === 500 || status === 502 || status === 504 || status === 429;
 }
-async function x402Api(method, path9, { body, key, fetchImpl = globalThis.fetch, base = X402_BASE } = {}) {
-  const url = `${base.replace(/\/+$/, "")}${path9}`;
+async function x402Api(method, path10, { body, key, fetchImpl = globalThis.fetch, base = X402_BASE } = {}) {
+  const url = `${base.replace(/\/+$/, "")}${path10}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
   let res;
@@ -60013,7 +60016,7 @@ async function x402Api(method, path9, { body, key, fetchImpl = globalThis.fetch,
   } catch (err) {
     throw new SkillError(
       err?.name === "AbortError" ? "HTTP_TIMEOUT" : "HTTP_UNREACHABLE",
-      `${method} ${path9} failed: ${redact(err?.message || String(err))}`,
+      `${method} ${path10} failed: ${redact(err?.message || String(err))}`,
       { url: redactUrl(url) }
     );
   } finally {
@@ -60042,7 +60045,7 @@ async function x402Api(method, path9, { body, key, fetchImpl = globalThis.fetch,
     });
   }
   if (json === null || typeof json !== "object") {
-    throw new SkillError("HTTP_BAD_JSON", `${method} ${path9} returned a non-JSON body.`, { url: redactUrl(url) });
+    throw new SkillError("HTTP_BAD_JSON", `${method} ${path10} returned a non-JSON body.`, { url: redactUrl(url) });
   }
   return json;
 }
@@ -60189,7 +60192,7 @@ async function runBalance({ fetchImpl } = {}) {
   };
 }
 function parseHeaderFlags(list2) {
-  const out2 = {};
+  const out3 = {};
   for (const raw of list2 ?? []) {
     const idx = String(raw).indexOf(":");
     if (idx <= 0) throw new SkillError("BAD_VALUE", `--header must look like "Name: value", got "${raw}".`);
@@ -60201,9 +60204,9 @@ function parseHeaderFlags(list2) {
     if (/^(payment-signature|x-payment)$/i.test(name)) {
       throw new SkillError("BAD_VALUE", `--header ${name} is set by the payer; do not pass it.`);
     }
-    out2[name] = value;
+    out3[name] = value;
   }
-  return out2;
+  return out3;
 }
 async function callTarget(fetchImpl, { url, method, headers, body }, extraHeaders = {}) {
   const controller = new AbortController();
@@ -61127,15 +61130,15 @@ function isUuid(value) {
 }
 function buildReport({ outcome, code = null, flow = null, rozoPaymentId = null, version: version5 = PKG_VERSION }) {
   if (!OUTCOMES.has(outcome)) return null;
-  let c2 = null;
+  let c3 = null;
   if (outcome !== "succeeded" && code !== null && code !== void 0) {
-    c2 = REPORT_CODES.has(String(code)) ? String(code) : OTHER_CODE;
+    c3 = REPORT_CODES.has(String(code)) ? String(code) : OTHER_CODE;
   }
   const report = {
     client: REPORT_CLIENT,
     version: String(version5),
     outcome,
-    code: c2,
+    code: c3,
     flow: FLOWS.has(flow) ? flow : null
   };
   if (isUuid(rozoPaymentId)) report.rozoPaymentId = rozoPaymentId.toLowerCase();
@@ -61231,8 +61234,8 @@ function text(v, max, re) {
 function list(v, maxItems, max, re) {
   if (v === void 0) return [];
   if (!Array.isArray(v) || v.length > maxItems) return null;
-  const out2 = v.map((x) => text(x, max, re));
-  return out2.every((x) => x !== null) ? out2 : null;
+  const out3 = v.map((x) => text(x, max, re));
+  return out3.every((x) => x !== null) ? out3 : null;
 }
 var SLUG = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 var RAIL = /^[a-z0-9_-]{1,32}$/;
@@ -61262,15 +61265,15 @@ function validateEntry(e) {
 function validateCatalogue(body) {
   if (!Array.isArray(body) || body.length === 0 || body.length > MAX_ENTRIES) return null;
   const seen = /* @__PURE__ */ new Set();
-  const out2 = [];
+  const out3 = [];
   for (const e of body) {
     const m = validateEntry(e);
     if (m && !seen.has(m.slug)) {
       seen.add(m.slug);
-      out2.push(m);
+      out3.push(m);
     }
   }
-  return out2.length ? out2 : null;
+  return out3.length ? out3 : null;
 }
 async function readCapped(res, max) {
   if (!res.body) return null;
@@ -61290,9 +61293,9 @@ async function readCapped(res, max) {
   }
   const buf = new Uint8Array(total);
   let off = 0;
-  for (const c2 of chunks) {
-    buf.set(c2, off);
-    off += c2.byteLength;
+  for (const c3 of chunks) {
+    buf.set(c3, off);
+    off += c3.byteLength;
   }
   return new TextDecoder().decode(buf);
 }
@@ -61363,13 +61366,13 @@ function resolveMerchant(merchants, query) {
   const q = String(query ?? "").trim().toLowerCase();
   if (!q) return { kind: "none" };
   const h = host(q);
-  const c2 = compact(h);
+  const c3 = compact(h);
   const exact = merchants.find(
-    (x) => x.slug === q || x.name.toLowerCase() === q || x.aliases.some((a) => a === q || a === h) || host(x.site) === h || c2 !== "" && (compact(x.slug) === c2 || compact(x.name) === c2)
+    (x) => x.slug === q || x.name.toLowerCase() === q || x.aliases.some((a) => a === q || a === h) || host(x.site) === h || c3 !== "" && (compact(x.slug) === c3 || compact(x.name) === c3)
   );
   if (exact) return { kind: "exact", merchant: exact };
-  if (c2.length < MIN_PARTIAL_LENGTH) return { kind: "none" };
-  const partial = merchants.filter((x) => [x.slug, x.name, ...x.aliases].some((k) => compact(k).includes(c2)));
+  if (c3.length < MIN_PARTIAL_LENGTH) return { kind: "none" };
+  const partial = merchants.filter((x) => [x.slug, x.name, ...x.aliases].some((k) => compact(k).includes(c3)));
   if (partial.length === 1) return { kind: "partial", merchant: partial[0] };
   if (partial.length > 1) return { kind: "ambiguous", candidates: partial.slice(0, MAX_CANDIDATES).map((m) => m.name) };
   return { kind: "none" };
@@ -61530,6 +61533,913 @@ async function runRequestStatus(opts, { fetchImpl, env = process.env } = {}) {
   return { success: true, request: summarizeRequest(json.request) };
 }
 
+// scripts/src/gift.mjs
+import fs10 from "node:fs";
+import readline2 from "node:readline";
+
+// scripts/src/lib/gift.mjs
+import fs9 from "node:fs";
+import path9 from "node:path";
+import os7 from "node:os";
+import crypto10 from "node:crypto";
+var GIFT_ORIGIN = "https://apiserver.mpprouter.dev";
+var GIFT_TOKEN_ENV = "ROZO_GIFT_BUYER_TOKEN";
+var GIFT_CREDENTIAL_RE = /^gb_live_[A-Za-z0-9_-]{43}$/;
+var GIFT_IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9_-]{8,128}$/;
+var UUID_RE4 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+var PRODUCT_ID_RE = /^[A-Za-z0-9._-]{1,100}$/;
+var PACKAGE_ID_RE = /^[A-Za-z0-9._<>&-]{1,160}$/;
+var COUNTRY_RE = /^[A-Z]{2}$/;
+var QUERY_MAX = 64;
+var API_TIMEOUT_MS3 = 2e4;
+var FALLBACK_BACKOFF_MS2 = [2e3, 4e3, 8e3];
+var UPSTREAM_CODE_RE2 = /^[A-Z][A-Z0-9_]{1,63}$/;
+var CARD_SECRET_KEYS = /* @__PURE__ */ new Set([
+  "pin",
+  "card_code",
+  "cardCode",
+  "claim_code",
+  "redemption_code",
+  "redemptionCode",
+  "redeem_code",
+  "voucher_code",
+  "ack_token",
+  "secret"
+]);
+var CARD_CONTAINER_KEYS = /* @__PURE__ */ new Set(["delivery"]);
+var CODE_PARENT_KEYS = /* @__PURE__ */ new Set(["delivery", "claim"]);
+function giftBase() {
+  return GIFT_ORIGIN;
+}
+function privateDir() {
+  return process.env.ROZO_CHECKOUT_STATE_DIR ? path9.dirname(stateRoot()) : path9.join(os7.homedir(), ".rozo-checkout");
+}
+function giftCredentialPath() {
+  return path9.join(privateDir(), "gift-buyer-credential");
+}
+function maskGiftCredential(credential) {
+  const s = String(credential ?? "");
+  if (!GIFT_CREDENTIAL_RE.test(s)) return "<redacted>";
+  return `gb_live_\u2026${s.slice(-4)}`;
+}
+function validateGiftCredential(raw) {
+  const s = String(raw ?? "").trim();
+  if (!GIFT_CREDENTIAL_RE.test(s)) {
+    throw new SkillError(
+      "CREDENTIAL_INVALID",
+      "That is not a buyer credential (gb_live_ followed by 43 characters). Create one on the gift web page and pipe it in again."
+    );
+  }
+  return s;
+}
+function ensurePrivateDir2(dir) {
+  fs9.mkdirSync(dir, { recursive: true, mode: 448 });
+  if (process.platform !== "win32") {
+    const st = fs9.statSync(dir);
+    if ((st.mode & 63) !== 0) fs9.chmodSync(dir, 448);
+  }
+}
+function saveGiftCredential(credential) {
+  const value = validateGiftCredential(credential);
+  const file = giftCredentialPath();
+  const dir = path9.dirname(file);
+  ensurePrivateDir2(dir);
+  const tmp = path9.join(dir, `.gift-buyer-credential.${crypto10.randomBytes(6).toString("hex")}.tmp`);
+  const fd = fs9.openSync(tmp, "wx", 384);
+  try {
+    fs9.writeFileSync(fd, `${JSON.stringify({ version: 1, credential: value, savedAt: (/* @__PURE__ */ new Date()).toISOString() }, null, 2)}
+`, "utf8");
+    fs9.fsyncSync(fd);
+  } finally {
+    fs9.closeSync(fd);
+  }
+  try {
+    fs9.renameSync(tmp, file);
+  } catch (err) {
+    try {
+      fs9.unlinkSync(tmp);
+    } catch {
+    }
+    throw err;
+  }
+  return file;
+}
+function deleteGiftCredential() {
+  try {
+    fs9.unlinkSync(giftCredentialPath());
+    return true;
+  } catch (err) {
+    if (err?.code === "ENOENT") return false;
+    throw err;
+  }
+}
+function readStoredGiftCredential() {
+  const file = giftCredentialPath();
+  let st;
+  try {
+    st = fs9.lstatSync(file);
+  } catch {
+    return null;
+  }
+  if (!st.isFile()) {
+    throw new SkillError("CREDENTIAL_FILE_INVALID", `${file} is not a regular file; refusing to read it.`);
+  }
+  if (process.platform !== "win32") {
+    if ((st.mode & 63) !== 0) {
+      throw new SkillError(
+        "CREDENTIAL_FILE_PERMISSIONS",
+        `${file} is readable by other users (mode ${(st.mode & 511).toString(8)}). Run: chmod 600 ${file}. Nothing was sent.`
+      );
+    }
+    if (typeof process.getuid === "function" && st.uid !== process.getuid()) {
+      throw new SkillError("CREDENTIAL_FILE_PERMISSIONS", `${file} is owned by another user; refusing to use it.`);
+    }
+  }
+  let rec;
+  try {
+    rec = JSON.parse(fs9.readFileSync(file, "utf8"));
+  } catch {
+    throw new SkillError("CREDENTIAL_FILE_INVALID", `${file} is not a valid credential file. Run gift login again.`);
+  }
+  if (!rec || !GIFT_CREDENTIAL_RE.test(rec.credential || "")) {
+    throw new SkillError("CREDENTIAL_FILE_INVALID", `${file} does not hold a valid credential. Run gift login again.`);
+  }
+  return rec.credential;
+}
+function resolveGiftCredential(env = process.env) {
+  const fromEnv = env[GIFT_TOKEN_ENV];
+  if (fromEnv !== void 0 && fromEnv !== "") {
+    if (!GIFT_CREDENTIAL_RE.test(String(fromEnv).trim())) {
+      throw new SkillError("CREDENTIAL_INVALID", `${GIFT_TOKEN_ENV} is set but is not a buyer credential (gb_live_\u2026). Nothing was sent.`);
+    }
+    return { credential: String(fromEnv).trim(), source: "env" };
+  }
+  const stored = readStoredGiftCredential();
+  return stored ? { credential: stored, source: "file" } : { credential: null, source: null };
+}
+function giftStateDir(kind) {
+  return path9.join(stateRoot(), "gift", kind);
+}
+function recordFile(kind, id) {
+  if (!UUID_RE4.test(String(id || ""))) {
+    throw new SkillError("BAD_VALUE", "Refusing to build a state path from that id.");
+  }
+  return path9.join(giftStateDir(kind), `${String(id).toLowerCase()}.json`);
+}
+function readJson(file) {
+  try {
+    return JSON.parse(fs9.readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+function saveQuoteRecord(quote) {
+  if (!quote || !UUID_RE4.test(String(quote.quote_id || ""))) return null;
+  const rec = {
+    quote_id: quote.quote_id,
+    status: quote.status,
+    product_id: quote.product_id ?? null,
+    package_id: quote.package_id ?? null,
+    total: quote.total ?? null,
+    source: quote.source ?? null,
+    expires_at: quote.expires_at ?? null,
+    seenAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  writeAtomic(recordFile("quotes", quote.quote_id), rec);
+  return rec;
+}
+function readQuoteRecord(quoteId) {
+  return readJson(recordFile("quotes", quoteId));
+}
+function readOrderKeyRecord(quoteId) {
+  const rec = readJson(recordFile("order-keys", quoteId));
+  return rec && GIFT_IDEMPOTENCY_KEY_RE.test(rec.idempotencyKey || "") ? rec : null;
+}
+function claimOrderKeyRecord(quoteId, record) {
+  const file = recordFile("order-keys", quoteId);
+  const dir = path9.dirname(file);
+  fs9.mkdirSync(dir, { recursive: true, mode: 448 });
+  const tmp = path9.join(dir, `.${path9.basename(file)}.${crypto10.randomBytes(6).toString("hex")}.tmp`);
+  const fd = fs9.openSync(tmp, "wx", 384);
+  try {
+    fs9.writeFileSync(fd, `${JSON.stringify(record, null, 2)}
+`, "utf8");
+    fs9.fsyncSync(fd);
+  } finally {
+    fs9.closeSync(fd);
+  }
+  try {
+    fs9.linkSync(tmp, file);
+    const back = readOrderKeyRecord(quoteId);
+    if (!back || back.idempotencyKey !== record.idempotencyKey) {
+      throw new SkillError("STATE_UNREADABLE", `Could not read back ${file}; nothing was sent.`);
+    }
+    return { record: back, won: true };
+  } catch (err) {
+    if (err instanceof SkillError) throw err;
+    if (err?.code !== "EEXIST") throw err;
+    const existing = readOrderKeyRecord(quoteId);
+    if (existing) return { record: existing, won: false };
+    throw new SkillError("STATE_UNREADABLE", `Could not read ${file}; remove it or pass --idempotency-key.`);
+  } finally {
+    try {
+      fs9.unlinkSync(tmp);
+    } catch {
+    }
+  }
+}
+function resolveOrderKey({ quoteId, explicit }) {
+  const mismatch = (recorded) => new CliError(
+    "IDEMPOTENCY_KEY_MISMATCH",
+    `Idempotency key ${recorded} is already recorded for quote ${quoteId}. Rerun without --idempotency-key, or with --idempotency-key ${recorded}. Nothing was sent.`
+  );
+  const saved = readOrderKeyRecord(quoteId);
+  if (saved) {
+    if (explicit && explicit !== saved.idempotencyKey) throw mismatch(saved.idempotencyKey);
+    return { key: saved.idempotencyKey, reused: true };
+  }
+  const { record, won } = claimOrderKeyRecord(quoteId, {
+    quote_id: quoteId,
+    idempotencyKey: explicit || crypto10.randomUUID(),
+    createdAt: (/* @__PURE__ */ new Date()).toISOString()
+  });
+  if (explicit && record.idempotencyKey !== explicit) throw mismatch(record.idempotencyKey);
+  return { key: record.idempotencyKey, reused: !won };
+}
+function noteOrderForQuote(quoteId, orderId) {
+  const saved = readOrderKeyRecord(quoteId);
+  if (!saved || !UUID_RE4.test(String(orderId || ""))) return;
+  if (saved.order_id === orderId) return;
+  writeAtomic(recordFile("order-keys", quoteId), { ...saved, order_id: orderId });
+}
+function scrubCredential(value) {
+  if (typeof value === "string") return value.replace(/\bgb_(live|test)_[A-Za-z0-9_-]{8,}/g, "gb_$1_<redacted>");
+  if (Array.isArray(value)) return value.map(scrubCredential);
+  if (value && typeof value === "object") {
+    const out3 = {};
+    for (const [k, v] of Object.entries(value)) out3[k] = scrubCredential(v);
+    return out3;
+  }
+  return value;
+}
+function stripCardMaterial(value) {
+  let dropped = 0;
+  const walk3 = (v, ctx) => {
+    if (Array.isArray(v)) return v.map((x) => walk3(x, ctx));
+    if (v && typeof v === "object") {
+      const keys = Object.keys(v);
+      const hasSecretSibling = keys.some((k) => CARD_SECRET_KEYS.has(k));
+      const out3 = {};
+      for (const k of keys) {
+        if (CARD_SECRET_KEYS.has(k) || CARD_CONTAINER_KEYS.has(k)) {
+          dropped += 1;
+          continue;
+        }
+        if (k === "code" && (hasSecretSibling || ctx.underClaim)) {
+          dropped += 1;
+          continue;
+        }
+        out3[k] = walk3(v[k], { underClaim: ctx.underClaim || CODE_PARENT_KEYS.has(k) });
+      }
+      return out3;
+    }
+    return v;
+  };
+  return { value: walk3(value, { underClaim: false }), dropped };
+}
+function safeBody(body) {
+  return stripCardMaterial(scrubCredential(body)).value;
+}
+var GIFT_ERROR_MESSAGES = {
+  UNAUTHENTICATED: "The buyer credential is missing, expired or revoked. Create a new one on the gift web page and run: rozo-checkout gift login",
+  NOT_FOUND: "Not found, or not visible to this buyer.",
+  INPUT_REQUIRED: "The service needs more or different input.",
+  UNSUPPORTED_SOURCE: "That payment chain and token are not accepted for this product.",
+  IDEMPOTENCY_CONFLICT: "This idempotency key was already used for a different quote. Use the key saved for that quote, or a new key.",
+  QUOTE_ALREADY_ORDERED: "This quote was already ordered with other options. Check rozo-checkout gift orders.",
+  REQUOTE_REQUIRED: "This quote can no longer be ordered. Get a new quote with rozo-checkout gift quote.",
+  ORDER_LIMIT_REACHED: "The order limit for this buyer has been reached.",
+  PURCHASE_PAUSED: "New gift purchases are paused right now. Nothing was created or paid. Existing orders keep their status and claim.",
+  RATE_LIMITED: "Rate limited by the service. Wait and rerun the same command.",
+  GIFT_NOT_AVAILABLE: "Gift card purchases are not available yet (beta, by invitation). Nothing was created or paid."
+};
+var defaultSleep3 = (ms) => new Promise((r) => setTimeout(r, ms));
+async function giftApi(method, apiPath, { query, body, credential, idempotencyKey, fetchImpl = globalThis.fetch, sleep: sleep2 = defaultSleep3 } = {}) {
+  const base = giftBase();
+  const qs = query ? new URLSearchParams(Object.entries(query).filter(([, v]) => v !== void 0 && v !== null && v !== "")).toString() : "";
+  const url = `${base}${apiPath}${qs ? `?${qs}` : ""}`;
+  const headers = {
+    accept: "application/json",
+    "user-agent": USER_AGENT,
+    "x-rozo-client": ATTRIBUTION_CLIENT,
+    ...credential ? { authorization: `Bearer ${credential}` } : {},
+    ...idempotencyKey ? { "idempotency-key": idempotencyKey } : {},
+    ...body !== void 0 ? { "content-type": "application/json" } : {}
+  };
+  const payload = body !== void 0 ? JSON.stringify(body) : void 0;
+  let retries = 0;
+  let waitedMs = 0;
+  for (; ; ) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS3);
+    let res;
+    let text2;
+    try {
+      res = await fetchImpl(url, { method, headers, body: payload, signal: controller.signal, redirect: "error" });
+      text2 = await res.text();
+    } catch (err) {
+      throw new SkillError(
+        err?.name === "AbortError" ? "HTTP_TIMEOUT" : "HTTP_UNREACHABLE",
+        `${method} ${apiPath} got no answer: ${redact(err?.message || String(err))}`,
+        { lostResponse: true }
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+    let json = null;
+    try {
+      json = text2 ? JSON.parse(text2) : null;
+    } catch {
+      json = null;
+    }
+    if (res.ok) {
+      if (json === null || typeof json !== "object") {
+        throw new SkillError("HTTP_BAD_JSON", "The gift service returned a non-JSON body.", { httpStatus: res.status });
+      }
+      return { status: res.status, json: safeBody(json) };
+    }
+    const hintMs = parseRetryAfter(res.headers?.get?.("retry-after"));
+    const retryable = res.status === 429 || res.status === 503 && hintMs !== null;
+    if (retryable && retries < MAX_RETRIES) {
+      const waitMs = hintMs ?? FALLBACK_BACKOFF_MS2[retries];
+      if (waitedMs + waitMs <= MAX_TOTAL_WAIT_MS) {
+        retries += 1;
+        waitedMs += waitMs;
+        await sleep2(waitMs);
+        continue;
+      }
+    }
+    throw giftError(res.status, json, { retryAfterMs: hintMs, retries });
+  }
+}
+var ERROR_FIELD_ALLOWLIST = ["reason", "fields", "allowed", "retry_after", "case_reason", "order_id", "quote_id", "message"];
+var ERROR_STRING_MAX = 500;
+function errorFields(json) {
+  if (!json || typeof json !== "object" || Array.isArray(json)) return {};
+  const clean2 = safeBody(json);
+  const out3 = {};
+  for (const k of ERROR_FIELD_ALLOWLIST) {
+    const v = clean2[k];
+    if (v === void 0 || v === null) continue;
+    if (k === "fields") {
+      if (Array.isArray(v)) out3.fields = v.filter((f) => typeof f === "string").map((f) => f.slice(0, 100)).slice(0, 20);
+    } else if (k === "allowed") {
+      if (typeof v === "object" && !Array.isArray(v)) out3.allowed = v;
+    } else if (typeof v === "string") {
+      out3[k] = v.slice(0, ERROR_STRING_MAX);
+    } else if (typeof v === "number" && Number.isFinite(v)) {
+      out3[k] = v;
+    }
+  }
+  return out3;
+}
+function giftError(status, json, { retryAfterMs = null, retries = 0 } = {}) {
+  const clean2 = json && typeof json === "object" && !Array.isArray(json) ? safeBody(json) : null;
+  const raw = typeof clean2?.error === "string" ? clean2.error : typeof clean2?.error?.code === "string" ? clean2.error.code : null;
+  const known = raw !== null && UPSTREAM_CODE_RE2.test(raw);
+  let code;
+  if (known) code = raw;
+  else if (status === 404) code = "GIFT_NOT_AVAILABLE";
+  else if (status === 429) code = "RATE_LIMITED";
+  else code = "UPSTREAM_ERROR";
+  const details = { httpStatus: status, ...errorFields(clean2) };
+  if (retryAfterMs !== null) details.retryAfterSeconds = Math.ceil(retryAfterMs / 1e3);
+  if (retries) details.retries = retries;
+  return new SkillError(code, GIFT_ERROR_MESSAGES[code] || `The gift service returned HTTP ${status}.`, details);
+}
+
+// scripts/src/gift.mjs
+var GIFT_SUBCOMMANDS = ["search", "product", "quote", "buy", "status", "orders", "login", "logout", "whoami"];
+var GIFT_HELP = `GIFT CARDS (beta, by invitation)
+  Buy an approved gift card (for example US Netflix or US Steam) and pay with
+  crypto. Availability and prices come from the service for each order.
+
+  rozo-checkout gift login [--token-file <path>]
+      Store your buyer credential (gb_live_\u2026, created on the gift web page).
+      Read from stdin or the file, never from the command line. Saved to
+      ~/.rozo-checkout/gift-buyer-credential (mode 0600). ${GIFT_TOKEN_ENV}
+      overrides the stored one.
+  rozo-checkout gift whoami | gift logout
+  rozo-checkout gift search [--query <text>] [--country US]
+  rozo-checkout gift product <product_id>
+  rozo-checkout gift quote --product <product_id> --package <package_id> --chain <chain> --token <symbol>
+      Prices one package for one payment source. Show it to the user and get
+      their yes before buying. An indicative quote cannot be ordered.
+  rozo-checkout gift buy --quote <quote_id> [--idempotency-key <key>]
+      Creates the order and prints the exact payment instruction. It does NOT
+      send funds. Rerun the same command after an error: it reuses the saved
+      idempotency key and returns the same order.
+  rozo-checkout gift status <order_id>
+  rozo-checkout gift orders
+      Payment, payout, supplier settlement and fulfillment, shown separately.
+      When the card is ready, the original buyer claims it on the claim page
+      with their Passkey. This CLI never shows a card code.
+  Add --json for machine-readable output.`;
+function isGiftArgv(argv) {
+  const first = argv.find((a) => !a.startsWith("-"));
+  return first === "gift";
+}
+var BOOLEAN3 = /* @__PURE__ */ new Set(["json", "help"]);
+var VALUE3 = /* @__PURE__ */ new Set(["query", "country", "product", "package", "chain", "token", "quote", "idempotency-key", "token-file"]);
+var ALLOWED3 = {
+  search: /* @__PURE__ */ new Set(["query", "country"]),
+  product: /* @__PURE__ */ new Set(),
+  quote: /* @__PURE__ */ new Set(["product", "package", "chain", "token"]),
+  buy: /* @__PURE__ */ new Set(["quote", "idempotency-key"]),
+  status: /* @__PURE__ */ new Set(),
+  orders: /* @__PURE__ */ new Set(),
+  login: /* @__PURE__ */ new Set(["token-file"]),
+  logout: /* @__PURE__ */ new Set(),
+  whoami: /* @__PURE__ */ new Set()
+};
+function parseGiftArgs(argv) {
+  const positional = [];
+  const flags = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--") {
+      positional.push(...argv.slice(i + 1));
+      break;
+    }
+    if (a === "-j") {
+      flags.json = true;
+      continue;
+    }
+    if (a === "-h") {
+      flags.help = true;
+      continue;
+    }
+    if (a.startsWith("--")) {
+      let key = a.slice(2);
+      let value;
+      const eq = key.indexOf("=");
+      if (eq !== -1) {
+        value = key.slice(eq + 1);
+        key = key.slice(0, eq);
+      }
+      if (BOOLEAN3.has(key)) {
+        flags[key] = value === void 0 ? true : value !== "false";
+        continue;
+      }
+      if (VALUE3.has(key)) {
+        if (value === void 0) {
+          value = argv[i + 1];
+          if (value === void 0 || value.startsWith("--")) throw new CliError("MISSING_VALUE", `--${key} needs a value.`);
+          i++;
+        }
+        flags[key] = value;
+        continue;
+      }
+      throw new CliError("UNKNOWN_FLAG", `Unknown option --${key}.`);
+    }
+    positional.push(a);
+  }
+  if (positional[0] !== "gift") throw new CliError("USAGE", "Expected: rozo-checkout gift <command>.");
+  positional.shift();
+  const sub = positional.shift();
+  const json = Boolean(flags.json);
+  if (flags.help || sub === void 0 || sub === "help") return { sub: "help", json };
+  if (!GIFT_SUBCOMMANDS.includes(sub)) {
+    throw new CliError("UNKNOWN_COMMAND", `Unknown gift command "${sub}". Expected one of: ${GIFT_SUBCOMMANDS.join(", ")}.`);
+  }
+  for (const k of Object.keys(flags)) {
+    if (BOOLEAN3.has(k)) continue;
+    if (!ALLOWED3[sub].has(k)) throw new CliError("UNKNOWN_FLAG", `--${k} does not apply to gift ${sub}.`);
+  }
+  const opts = { sub, json };
+  if (sub === "login") {
+    if (positional.length) {
+      throw new CliError(
+        "CREDENTIAL_IN_ARGV",
+        "Do not pass the credential on the command line. Pipe it in (\u2026 | rozo-checkout gift login) or use --token-file <path>."
+      );
+    }
+    if (flags["token-file"] !== void 0) opts.tokenFile = flags["token-file"];
+    return opts;
+  }
+  if (sub === "product" || sub === "status") {
+    if (positional.length !== 1) throw new CliError("USAGE", `gift ${sub} needs exactly one ${sub === "product" ? "product_id" : "order_id"}.`);
+  } else if (positional.length) {
+    throw new CliError("USAGE", `gift ${sub} takes no positional arguments.`);
+  }
+  if (sub === "search") {
+    if (flags.query !== void 0) {
+      const q = String(flags.query).trim();
+      if (!q || q.length > QUERY_MAX) throw new CliError("BAD_VALUE", `--query must be 1 to ${QUERY_MAX} characters.`);
+      opts.query = q;
+    }
+    if (flags.country !== void 0) {
+      const c3 = String(flags.country).trim().toUpperCase();
+      if (!COUNTRY_RE.test(c3)) throw new CliError("BAD_VALUE", "--country must be a two-letter country code, e.g. US.");
+      opts.country = c3;
+    }
+  } else if (sub === "product") {
+    if (!PRODUCT_ID_RE.test(positional[0])) throw new CliError("BAD_VALUE", "That is not a product id (e.g. netflix-usa).");
+    opts.productId = positional[0];
+  } else if (sub === "quote") {
+    const missing = ["product", "package", "chain", "token"].filter((k) => flags[k] === void 0);
+    if (missing.length) throw new CliError("MISSING_VALUE", `gift quote needs ${missing.map((k) => `--${k}`).join(", ")}.`);
+    if (!PRODUCT_ID_RE.test(flags.product)) throw new CliError("BAD_VALUE", "--product is not a product id (e.g. netflix-usa).");
+    if (!PACKAGE_ID_RE.test(flags.package)) {
+      throw new CliError("BAD_VALUE", "--package is not a package id. Copy one from: rozo-checkout gift product <product_id>");
+    }
+    opts.productId = flags.product;
+    opts.packageId = flags.package;
+    opts.chainId = normalizeChain(flags.chain);
+    opts.tokenSymbol = normalizeToken(flags.token);
+  } else if (sub === "buy") {
+    if (flags.quote === void 0) throw new CliError("MISSING_VALUE", "gift buy needs --quote <quote_id>.");
+    if (!UUID_RE4.test(flags.quote)) throw new CliError("BAD_VALUE", "--quote is not a quote id (a UUID from gift quote).");
+    opts.quoteId = flags.quote.toLowerCase();
+    if (flags["idempotency-key"] !== void 0) {
+      if (!GIFT_IDEMPOTENCY_KEY_RE.test(flags["idempotency-key"])) {
+        throw new CliError("BAD_IDEMPOTENCY_KEY", "Idempotency key must be 8 to 128 of A-Z a-z 0-9 _ -");
+      }
+      opts.idempotencyKey = flags["idempotency-key"];
+    }
+  } else if (sub === "status") {
+    if (!UUID_RE4.test(positional[0])) throw new CliError("BAD_VALUE", "That is not an order id (a UUID from gift buy or gift orders).");
+    opts.orderId = positional[0].toLowerCase();
+  }
+  return opts;
+}
+function normalizeChain(raw) {
+  const s = String(raw).trim().toLowerCase();
+  if (/^\d{1,12}$/.test(s)) return s;
+  if (CHAIN_ALIASES[s]) return CHAIN_ALIASES[s];
+  throw new CliError("BAD_VALUE", `Unknown --chain "${raw}". Use a chain id (e.g. 8453) or a name (base, solana, stellar, \u2026).`);
+}
+function normalizeToken(raw) {
+  const s = String(raw).trim().toUpperCase();
+  if (!/^[A-Z0-9.]{2,12}$/.test(s)) throw new CliError("BAD_VALUE", `--token must be a token symbol such as USDC or USDT.`);
+  return s;
+}
+var useColor = process.stdout.isTTY && !process.env.NO_COLOR;
+var c = (code, s) => useColor ? `\x1B[${code}m${s}\x1B[0m` : s;
+var bold = (s) => c("1", s);
+var dim = (s) => c("2", s);
+var green = (s) => c("32", s);
+var yellow = (s) => c("33", s);
+var red = (s) => c("31", s);
+var out = (s = "") => process.stdout.write(`${s}
+`);
+var printJson = (v) => process.stdout.write(`${JSON.stringify(v, null, 2)}
+`);
+var money = (m) => m && m.amount !== void 0 && m.amount !== null ? `${m.amount} ${m.currency ?? ""}`.trim() : "?";
+var show = (v) => v === void 0 || v === null || v === "" ? "?" : String(v);
+function printFailure(payload) {
+  const e = payload.error || {};
+  out(`${red("\u2717")} ${bold(e.code || "ERROR")}`);
+  if (e.message) out(`  ${e.message}`);
+  const d = e.details || {};
+  if (d.message) out(`  service: ${d.message}`);
+  if (d.reason) out(`  reason: ${d.reason}`);
+  if (d.case_reason) out(`  case: ${d.case_reason}`);
+  if (d.fields?.length) out(`  fields: ${d.fields.join(", ")}`);
+  if (d.allowed) {
+    for (const [k, v] of Object.entries(d.allowed)) {
+      const list2 = Array.isArray(v) ? v.map((x) => typeof x === "object" ? JSON.stringify(x) : String(x)).join(", ") : JSON.stringify(v);
+      out(`  allowed ${k}: ${list2}`);
+    }
+  }
+  if (d.retryAfterSeconds) out(dim(`  Retry after ${d.retryAfterSeconds}s.`));
+  if (d.idempotencyKey) out(dim(`  Idempotency key ${d.idempotencyKey} (saved; a rerun reuses it)`));
+  if (d.order_id) out(`  order ${d.order_id}`);
+}
+function printProduct(p, { packages = false } = {}) {
+  const status = p.purchase_status === "buyable" ? green("buyable") : yellow(show(p.purchase_status));
+  out(`  ${bold(show(p.product_id).padEnd(16))} ${show(p.brand).padEnd(10)} ${show(p.country)} ${show(p.face_currency)}  ${status}  ${dim(`inventory ${show(p.inventory_status)}`)}`);
+  if (!packages) return;
+  out();
+  out(`  ${bold("Packages")} ${dim("(face value; pass the package_id to gift quote)")}`);
+  for (const pkg of Array.isArray(p.packages) ? p.packages : []) {
+    out(`    ${show(pkg.package_id).padEnd(24)} ${show(pkg.face_amount)} ${show(p.face_currency)}`);
+  }
+  const pairs = p.purchase_schema?.properties?.source?.["x-allowed-pairs"];
+  if (Array.isArray(pairs) && pairs.length) {
+    out();
+    out(`  ${bold("Pay with")} ${dim("(--chain <chainId> --token <symbol>)")}`);
+    out(`    ${pairs.map((x) => `${x.tokenSymbol} on ${chainName(x.chainId)} (${x.chainId})`).join("\n    ")}`);
+  }
+}
+function printQuote(q) {
+  const payable = q.status === "payable";
+  out();
+  out(`  Quote     ${payable ? green(bold("payable")) : yellow(bold(show(q.status)))}${q.reason ? dim(`  (${q.reason})`) : ""}`);
+  if (q.quote_id) out(`  Quote id  ${q.quote_id}`);
+  out(`  Product   ${show(q.product_id)}  ${show(q.package_id)}`);
+  out(`  Face      ${money(q.face)}`);
+  out(`  Supplier  ${money(q.supplier)}`);
+  out(`  Fee       ${money(q.service_fee)}${Number.isInteger(q.service_fee?.bps) ? dim(` (${q.service_fee.bps / 100}% service fee)`) : ""}`);
+  out(`  Total     ${bold(money(q.total))}`);
+  out(`  Pay with  ${show(q.source?.tokenSymbol)} on ${chainName(q.source?.chainId)} (${show(q.source?.chainId)})`);
+  out(`  Expires   ${show(q.expires_at)}`);
+  if (q.network_fee_note) out(`  ${dim(q.network_fee_note)}`);
+  out();
+  if (payable && q.quote_id) {
+    out(`  Show this quote to the user and get their yes. Then:`);
+    out(`    rozo-checkout gift buy --quote ${q.quote_id}`);
+    out(dim("  Ordering moves no money; it returns the exact payment instruction."));
+  } else {
+    out(yellow("  Indicative only: this price cannot be ordered. Try again later or choose another package."));
+  }
+  out();
+}
+function paymentReceivedLabel(o) {
+  switch (o.payment_status) {
+    case "received":
+      return green(`yes${o.paid ? ` (${money(o.paid)})` : ""}`);
+    case "awaiting_funds":
+      return yellow("not yet (awaiting funds)");
+    case "review_required":
+      return red("under review");
+    case "expired":
+      return yellow("expired unpaid");
+    default:
+      return show(o.payment_status);
+  }
+}
+function printOrder(o, { full = true } = {}) {
+  const payoutStatus = o.payout?.status;
+  out(`  Order     ${bold(show(o.order_id))}  ${show(o.brand)} ${show(o.country)}  ${show(o.package_id)}`);
+  if (full) {
+    out(`  Face      ${money(o.face)}   Total ${money(o.total)}${o.service_fee ? dim(` (fee ${money(o.service_fee)})`) : ""}`);
+  }
+  out(`  Payment received     ${paymentReceivedLabel(o)}`);
+  out(`  Payout started       ${payoutStatus === "started" || payoutStatus === "completed" ? green("yes") : dim("no")}`);
+  out(`  Payout completed     ${payoutStatus === "completed" ? green("yes") : dim("no")}${o.payout?.tx_hash ? dim(`  tx ${o.payout.tx_hash}`) : ""}`);
+  const s = o.supplier_settlement?.status;
+  out(`  Supplier settlement  ${s === "paid" ? green(s) : s === "unknown" ? yellow(s) : show(s)}`);
+  const f = o.fulfillment_status;
+  out(`  Fulfillment          ${f === "ready_to_claim" || f === "completed" ? green(f) : f === "review_required" ? red(f) : show(f)}`);
+  if (o.case_reason) out(`  Case                 ${o.case_reason}`);
+  printNextAction(o.next_action, o);
+}
+function printNextAction(next, order) {
+  const type = next?.type;
+  if (type === "pay") {
+    const p = next.payment || {};
+    out();
+    out(`  ${bold("Pay exactly:")}`);
+    out(`    Amount    ${bold(`${show(p.amount)} ${show(p.tokenSymbol)}`)}`);
+    out(`    Chain     ${bold(chainName(p.chainId))} (chainId ${show(p.chainId)})`);
+    out(`    Token     ${show(p.tokenSymbol)}  contract ${show(p.tokenAddress)}`);
+    out(`    Address   ${bold(show(p.receiverAddress))}`);
+    if (p.memo !== void 0 && p.memo !== null && p.memo !== "") out(`    Memo      ${bold(String(p.memo))}  ${red("(required)")}`);
+    out(`    Pay by    ${bold(show(next.pay_by))}`);
+    out();
+    out(dim("  This command does not send funds. Pay from your own wallet, exactly once, before the time above."));
+    out(dim("  The amount includes the source network and bridge fee. Copy the address from this block."));
+    out(dim(`  Then: rozo-checkout gift status ${show(order?.order_id)}`));
+  } else if (type === "open_owner_claim_page") {
+    out();
+    out(`  ${green(bold("Ready to claim:"))} ${next.url}`);
+    out(dim("  Only the original buyer can claim there, with their Passkey. This CLI never shows the card code."));
+  } else if (type === "wait") {
+    out(dim(`  Next: wait${Number.isInteger(next.poll_after_seconds) ? `, check again in ${next.poll_after_seconds}s` : ""}.`));
+  } else if (type === "requote") {
+    out(yellow("  Next: get a new quote with rozo-checkout gift quote."));
+  } else if (type === "contact_support") {
+    out(red("  Next: contact support with this order id. Do not pay again."));
+    out(dim(`  ${SUPPORT_TEXT}`));
+  } else if (type) {
+    out(dim(`  Next: ${type}`));
+  }
+}
+function assertPayInstructionSafe(order) {
+  if (order?.next_action?.type !== "pay") return;
+  const p = order.next_action.payment || {};
+  let blacklist;
+  try {
+    blacklist = loadBlacklist();
+  } catch (err) {
+    throw new SkillError("BLACKLIST_UNAVAILABLE", `Compromised-address list unusable: ${err.message} Payment instructions withheld.`, {
+      order_id: order.order_id
+    });
+  }
+  const family = detectAddressFamily(p.receiverAddress);
+  if (!family) return;
+  try {
+    assertNotBlacklisted([{ address: p.receiverAddress, family, role: "payment address" }], blacklist);
+  } catch (err) {
+    throw new SkillError(err.code || "BLACKLIST_HIT", `${err.message} Payment instructions withheld; do not pay this order. ${SUPPORT_TEXT}`, {
+      order_id: order.order_id
+    });
+  }
+}
+function requireCredential() {
+  const { credential, source } = resolveGiftCredential();
+  if (!credential) {
+    throw new SkillError("UNAUTHENTICATED", "No buyer credential. Create one on the gift web page, then run: rozo-checkout gift login");
+  }
+  return { credential, source };
+}
+async function readTokenInput(opts) {
+  if (opts.tokenFile !== void 0) {
+    let st;
+    try {
+      st = fs10.statSync(opts.tokenFile);
+    } catch {
+      throw new SkillError("TOKEN_FILE_UNREADABLE", "Could not read the --token-file.");
+    }
+    if (!st.isFile() || st.size > 4096) throw new SkillError("TOKEN_FILE_UNREADABLE", "--token-file must be a small regular file.");
+    return fs10.readFileSync(opts.tokenFile, "utf8");
+  }
+  if (!process.stdin.isTTY) return readAllStdin();
+  const rl = readline2.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+  try {
+    process.stdout.write("Buyer credential (input hidden): ");
+    rl._writeToOutput = () => {
+    };
+    const answer = await new Promise((resolve) => rl.question("", resolve));
+    process.stdout.write("\n");
+    return answer;
+  } finally {
+    rl.close();
+  }
+}
+var commands = {
+  async search(opts) {
+    const { credential } = resolveGiftCredential();
+    const { json } = await giftApi("GET", "/v1/catalog", { query: { query: opts.query, country: opts.country }, credential });
+    return { data: safeBody(json) };
+  },
+  async product(opts) {
+    const { credential } = resolveGiftCredential();
+    const { json } = await giftApi("GET", `/v1/catalog/${encodeURIComponent(opts.productId)}`, { credential });
+    return { data: safeBody(json) };
+  },
+  async quote(opts) {
+    const { credential } = requireCredential();
+    const { json } = await giftApi("POST", "/v1/quotes", {
+      credential,
+      body: { product_id: opts.productId, package_id: opts.packageId, source: { chainId: opts.chainId, tokenSymbol: opts.tokenSymbol } }
+    });
+    const data = safeBody(json);
+    saveQuoteRecord(data);
+    return { data };
+  },
+  async buy(opts) {
+    const seen = readQuoteRecord(opts.quoteId);
+    if (seen && seen.status !== "payable") {
+      throw new SkillError("QUOTE_INDICATIVE", "This quote is indicative and can never be ordered. Get a payable quote with gift quote.");
+    }
+    const { credential } = requireCredential();
+    const { key, reused } = resolveOrderKey({ quoteId: opts.quoteId, explicit: opts.idempotencyKey });
+    let res;
+    try {
+      res = await giftApi("POST", "/v1/orders", {
+        credential,
+        idempotencyKey: key,
+        body: { quote_id: opts.quoteId, payment_method: "wallet", delivery: { channel: "chat" } }
+      });
+    } catch (err) {
+      if (err instanceof SkillError) {
+        err.details = { ...err.details || {}, idempotencyKey: key, quote_id: opts.quoteId };
+        if (err.details.lostResponse) {
+          err.message = `${err.message} The order may have been created. Rerun the same command: it reuses idempotency key ${key} and returns the same order. Do not pay anything until you see the order.`;
+        }
+      }
+      throw err;
+    }
+    const data = safeBody(res.json);
+    noteOrderForQuote(opts.quoteId, data.order_id);
+    assertPayInstructionSafe(data);
+    return { data, extra: { httpStatus: res.status, idempotencyKey: key, idempotencyKeyReused: reused } };
+  },
+  async status(opts) {
+    const { credential } = requireCredential();
+    const { json } = await giftApi("GET", `/v1/orders/${encodeURIComponent(opts.orderId)}`, { credential });
+    const data = safeBody(json);
+    assertPayInstructionSafe(data);
+    return { data };
+  },
+  async orders() {
+    const { credential } = requireCredential();
+    const { json } = await giftApi("GET", "/v1/orders", { credential });
+    const data = safeBody(json);
+    for (const o of Array.isArray(data.orders) ? data.orders : []) assertPayInstructionSafe(o);
+    return { data };
+  },
+  async login(opts) {
+    const credential = validateGiftCredential(await readTokenInput(opts));
+    const { json } = await giftApi("GET", "/v1/orders", { credential });
+    const storedAt = saveGiftCredential(credential);
+    return {
+      data: {
+        stored: true,
+        verified: true,
+        credentialMasked: maskGiftCredential(credential),
+        storedAt,
+        orders: Array.isArray(json?.orders) ? json.orders.length : null,
+        envOverride: Boolean(process.env[GIFT_TOKEN_ENV])
+      }
+    };
+  },
+  async logout() {
+    const removed = deleteGiftCredential();
+    return { data: { removed, path: giftCredentialPath(), envOverride: Boolean(process.env[GIFT_TOKEN_ENV]) } };
+  },
+  async whoami() {
+    const stored = readStoredGiftCredential();
+    const { credential, source } = resolveGiftCredential();
+    return {
+      data: {
+        loggedIn: Boolean(credential),
+        source,
+        credentialMasked: credential ? maskGiftCredential(credential) : null,
+        stored: Boolean(stored),
+        path: giftCredentialPath()
+      }
+    };
+  }
+};
+function render(sub, data, extra = {}) {
+  out();
+  if (sub === "search") {
+    const items = Array.isArray(data.items) ? data.items : [];
+    if (!items.length) out("  No gift cards match.");
+    for (const p of items) printProduct(p);
+    out();
+    out(dim("  Next: rozo-checkout gift product <product_id>"));
+  } else if (sub === "product") {
+    printProduct(data, { packages: true });
+    out();
+    out(dim(`  Next: rozo-checkout gift quote --product ${show(data.product_id)} --package '<package_id>' --chain 8453 --token USDC`));
+  } else if (sub === "quote") {
+    printQuote(data);
+    return;
+  } else if (sub === "buy") {
+    out(extra.httpStatus === 200 ? dim("  Existing order for this quote (nothing new was created).") : green("  Order created."));
+    printOrder(data);
+    out(dim(`  Idempotency key ${extra.idempotencyKey}${extra.idempotencyKeyReused ? " (reused)" : ""}`));
+  } else if (sub === "status") {
+    printOrder(data);
+  } else if (sub === "orders") {
+    const orders = Array.isArray(data.orders) ? data.orders : [];
+    if (!orders.length) out("  No gift orders yet.");
+    orders.forEach((o, i) => {
+      if (i) out();
+      printOrder(o, { full: false });
+    });
+  } else if (sub === "login") {
+    out(`  ${green("Saved")} buyer credential ${data.credentialMasked} to ${data.storedAt} (mode 0600). Verified with the service.`);
+    if (data.envOverride) out(yellow(`  ${GIFT_TOKEN_ENV} is set and takes precedence over the saved credential.`));
+  } else if (sub === "logout") {
+    out(data.removed ? `  Removed ${data.path}.` : "  No saved buyer credential.");
+    if (data.envOverride) out(yellow(`  ${GIFT_TOKEN_ENV} is still set in this environment.`));
+  } else if (sub === "whoami") {
+    out(data.loggedIn ? `  Buyer credential ${data.credentialMasked} (from ${data.source === "env" ? GIFT_TOKEN_ENV : data.path})` : "  Not logged in. Run: rozo-checkout gift login");
+  }
+  out();
+}
+async function runGiftCommand(argv, { version: version5 } = {}) {
+  const wantsJson = argv.includes("--json") || argv.includes("-j");
+  let opts;
+  try {
+    opts = parseGiftArgs(argv);
+  } catch (err) {
+    const payload = { success: false, command: "gift", error: redactDeep(formatFailure(err)).error };
+    if (wantsJson) printJson(payload);
+    else {
+      printFailure(payload);
+      out(dim("\n  rozo-checkout gift --help for usage."));
+    }
+    return EXIT_USAGE;
+  }
+  if (opts.sub === "help") {
+    if (opts.json) printJson({ success: true, command: "gift help", help: GIFT_HELP, ...version5 ? { version: version5 } : {} });
+    else out(GIFT_HELP);
+    return EXIT_OK;
+  }
+  const command = `gift ${opts.sub}`;
+  let result;
+  try {
+    result = await commands[opts.sub](opts);
+  } catch (err) {
+    const failure = { success: false, command, error: redactDeep(formatFailure(err)).error };
+    if (opts.json) printJson(failure);
+    else printFailure(failure);
+    return err instanceof CliError ? EXIT_USAGE : EXIT_ERROR;
+  }
+  if (opts.json) {
+    printJson({ success: true, command, ...result.extra || {}, data: result.data });
+    return EXIT_OK;
+  }
+  render(opts.sub, result.data, result.extra);
+  return EXIT_OK;
+}
+
 // scripts/src/cli.mjs
 var SkillErrorLike = class extends Error {
   constructor(code, message) {
@@ -61544,41 +62454,41 @@ var VERSION = (() => {
     return "0.0.0";
   }
 })();
-var useColor = process.stdout.isTTY && !process.env.NO_COLOR;
-var c = (code, s) => useColor ? `\x1B[${code}m${s}\x1B[0m` : s;
-var bold = (s) => c("1", s);
-var dim = (s) => c("2", s);
-var green = (s) => c("32", s);
-var yellow = (s) => c("33", s);
-var red = (s) => c("31", s);
-var out = (s = "") => process.stdout.write(`${s}
+var useColor2 = process.stdout.isTTY && !process.env.NO_COLOR;
+var c2 = (code, s) => useColor2 ? `\x1B[${code}m${s}\x1B[0m` : s;
+var bold2 = (s) => c2("1", s);
+var dim2 = (s) => c2("2", s);
+var green2 = (s) => c2("32", s);
+var yellow2 = (s) => c2("33", s);
+var red2 = (s) => c2("31", s);
+var out2 = (s = "") => process.stdout.write(`${s}
 `);
-function printJson(payload) {
+function printJson2(payload) {
   process.stdout.write(`${JSON.stringify(payload, null, 2)}
 `);
 }
 function printError(payload) {
   const e = payload?.error || {};
-  out(`${red("\u2717")} ${bold(e.code || "ERROR")}`);
-  if (payload?.refusedBy === "service") out(`  ${dim(`The service answered (HTTP ${e.httpStatus ?? "4xx"}):`)}`);
-  if (e.message) out(`  ${e.message}`);
-  if (e.hint) out(`  ${dim(`hint: ${e.hint}`)}`);
-  if (payload?.guidance) out(`  ${yellow(payload.guidance)}`);
+  out2(`${red2("\u2717")} ${bold2(e.code || "ERROR")}`);
+  if (payload?.refusedBy === "service") out2(`  ${dim2(`The service answered (HTTP ${e.httpStatus ?? "4xx"}):`)}`);
+  if (e.message) out2(`  ${e.message}`);
+  if (e.hint) out2(`  ${dim2(`hint: ${e.hint}`)}`);
+  if (payload?.guidance) out2(`  ${yellow2(payload.guidance)}`);
 }
 function printSupport() {
-  out(`  ${dim(SUPPORT_TEXT)}`);
+  out2(`  ${dim2(SUPPORT_TEXT)}`);
 }
 function printBulkHint() {
-  out(`  ${dim(BULK_HINT_TEXT)}`);
+  out2(`  ${dim2(BULK_HINT_TEXT)}`);
 }
 function printMoneyWarning(payload) {
   if (!payload?.moneyDetected) return;
-  out();
-  out(red(bold("  A payment for this order has already been detected.")));
-  out(red("  Do NOT pay again and do NOT create a new order for this link."));
-  out(`  linkId:        ${payload.linkId ?? "(unknown)"}`);
-  out(`  rozoPaymentId: ${payload.rozoPaymentId ?? "(unknown)"}`);
-  out(red("  Keep those identifiers and have a human reconcile the payment."));
+  out2();
+  out2(red2(bold2("  A payment for this order has already been detected.")));
+  out2(red2("  Do NOT pay again and do NOT create a new order for this link."));
+  out2(`  linkId:        ${payload.linkId ?? "(unknown)"}`);
+  out2(`  rozoPaymentId: ${payload.rozoPaymentId ?? "(unknown)"}`);
+  out2(red2("  Keep those identifiers and have a human reconcile the payment."));
 }
 var attemptTrace = {};
 function noteFailure(payload) {
@@ -61606,8 +62516,8 @@ async function withReport(flow, fn, { dryRun = false } = {}) {
   }
   if (reportingEnabled()) {
     try {
-      const c2 = classifyAttempt(attemptTrace, exitCode);
-      const report = c2 && buildReport({ ...c2, flow, rozoPaymentId: attemptTrace.rozoPaymentId, version: VERSION });
+      const c3 = classifyAttempt(attemptTrace, exitCode);
+      const report = c3 && buildReport({ ...c3, flow, rozoPaymentId: attemptTrace.rozoPaymentId, version: VERSION });
       if (report) await sendReport(report);
     } catch {
     }
@@ -61621,7 +62531,7 @@ function targetToArgs(target) {
   return ["--link-id", linkId];
 }
 async function ask(question) {
-  const rl = readline2.createInterface({ input: process.stdin, output: process.stdout });
+  const rl = readline3.createInterface({ input: process.stdin, output: process.stdout });
   try {
     return await new Promise((resolve) => rl.question(question, resolve));
   } finally {
@@ -61631,13 +62541,13 @@ async function ask(question) {
 function vetPayerAddress(address) {
   const family = detectAddressFamily(address);
   if (!family) {
-    out(`  ${yellow("That does not look like an EVM, Solana or Stellar address. Skipping the check.")}`);
+    out2(`  ${yellow2("That does not look like an EVM, Solana or Stellar address. Skipping the check.")}`);
     return null;
   }
   try {
     assertNotBlacklisted([{ address, family, role: "wallet address" }], loadBlacklist());
   } catch (err) {
-    out(`  ${red("\u2717")} ${err.message}`);
+    out2(`  ${red2("\u2717")} ${err.message}`);
     return null;
   }
   return family;
@@ -61658,7 +62568,7 @@ async function pickSource({ invoiceUsd, saved, fresh, isOffered }) {
   let marked = options.map((o) => ({ ...o, mark: "unchecked", balanceUsd: null }));
   let checked = null;
   if (payer) {
-    out(dim("  Checking balances\u2026"));
+    out2(dim2("  Checking balances\u2026"));
     const [result, native] = await Promise.all([
       fetchWalletOptions({ address: payer.address, usdRequired: invoiceUsd }),
       payer.family === "evm" || payer.family === "solana" ? fetchNativeBalances({ address: payer.address, family: payer.family, isOffered }) : Promise.resolve([])
@@ -61668,11 +62578,11 @@ async function pickSource({ invoiceUsd, saved, fresh, isOffered }) {
       checked = result;
     }
     if (!result.ok) {
-      out(`  ${yellow(`Could not check stablecoin balances (${result.reason}).`)}`);
+      out2(`  ${yellow2(`Could not check stablecoin balances (${result.reason}).`)}`);
     }
   }
-  out();
-  out(`  ${bold("Which coin do you want to pay with?")}`);
+  out2();
+  out2(`  ${bold2("Which coin do you want to pay with?")}`);
   const remembered = fresh ? null : saved?.lastPreset ?? null;
   const savedPreset = options.some((o) => o.preset === remembered) ? remembered : null;
   let group = null;
@@ -61680,37 +62590,37 @@ async function pickSource({ invoiceUsd, saved, fresh, isOffered }) {
     const heading = o.group ?? o.token;
     if (heading !== group) {
       group = heading;
-      out();
-      out(`  ${dim(heading)}`);
+      out2();
+      out2(`  ${dim2(heading)}`);
       if (heading === "Native coins") {
-        out(`  ${dim("exact amount and price set when the order is created; price locked about 1 hour")}`);
+        out2(`  ${dim2("exact amount and price set when the order is created; price locked about 1 hour")}`);
       }
     }
-    const badge = o.mark === "affordable" ? green(`\u2713 $${Number(o.balanceUsd ?? 0).toFixed(2)} available`) : o.mark === "held" ? green(`\u2713 ${o.held} held`) + dim(" (plus gas needed)") : o.mark === "insufficient" ? dim(o.note ? `\u2717 ${o.note}` : "\u2717 insufficient") : dim("\u2014 not checked");
-    const star = savedPreset === o.preset ? bold(" (last used)") : "";
-    out(`    ${String(o.number).padStart(2)}. ${(o.label ?? o.chain).padEnd(18)} ${badge}${star}`);
+    const badge = o.mark === "affordable" ? green2(`\u2713 $${Number(o.balanceUsd ?? 0).toFixed(2)} available`) : o.mark === "held" ? green2(`\u2713 ${o.held} held`) + dim2(" (plus gas needed)") : o.mark === "insufficient" ? dim2(o.note ? `\u2717 ${o.note}` : "\u2717 insufficient") : dim2("\u2014 not checked");
+    const star = savedPreset === o.preset ? bold2(" (last used)") : "";
+    out2(`    ${String(o.number).padStart(2)}. ${(o.label ?? o.chain).padEnd(18)} ${badge}${star}`);
   }
-  out();
+  out2();
   const defaultChoice = savedPreset ? ` [Enter for ${savedPreset}]` : "";
   for (let attempt = 0; attempt < 3; attempt++) {
     const answer = String(await ask(`  Number 1-${options.length}${defaultChoice}: `)).trim();
     const raw = answer || savedPreset;
     if (!raw) {
-      out(`  ${yellow("Type the number of a coin.")}`);
+      out2(`  ${yellow2("Type the number of a coin.")}`);
       continue;
     }
     try {
       const choice = resolvePickerChoice(raw, options);
       if (isNativeSource(choice.chainId, choice.tokenSymbol) && typeof isOffered === "function" && !isOffered(choice.chainId, choice.tokenSymbol)) {
-        out(`  ${yellow(`${choice.tokenSymbol} on ${chainName(choice.chainId)} is not offered for this invoice. Choose another coin.`)}`);
+        out2(`  ${yellow2(`${choice.tokenSymbol} on ${chainName(choice.chainId)} is not offered for this invoice. Choose another coin.`)}`);
         continue;
       }
       if (checked && isProvablyShort(choice, checked)) {
-        out(`  ${yellow("That wallet appears not to hold enough for this invoice.")}`);
-        out(`  ${dim("You can still choose it \u2014 you may be paying from a different wallet.")}`);
+        out2(`  ${yellow2("That wallet appears not to hold enough for this invoice.")}`);
+        out2(`  ${dim2("You can still choose it \u2014 you may be paying from a different wallet.")}`);
       }
-      out(`  ${dim(`\u2192 same as: --with ${choice.preset}`)}`);
-      out();
+      out2(`  ${dim2(`\u2192 same as: --with ${choice.preset}`)}`);
+      out2();
       return {
         chainId: choice.chainId,
         tokenSymbol: choice.tokenSymbol,
@@ -61718,13 +62628,13 @@ async function pickSource({ invoiceUsd, saved, fresh, isOffered }) {
         payer
       };
     } catch (err) {
-      out(`  ${yellow(err.message)}`);
+      out2(`  ${yellow2(err.message)}`);
     }
   }
   throw new CliError("BAD_CHOICE", "No valid choice after three attempts.");
 }
 async function askYesNo(question) {
-  const rl = readline2.createInterface({ input: process.stdin, output: process.stdout });
+  const rl = readline3.createInterface({ input: process.stdin, output: process.stdout });
   try {
     const answer = await new Promise((resolve) => rl.question(question, resolve));
     return /^(y|yes)$/i.test(String(answer).trim());
@@ -61735,34 +62645,34 @@ async function askYesNo(question) {
 function printFeeLines(payload, currency) {
   const fee = payload.serviceFee;
   if (fee !== void 0 && fee !== null && Number(fee) > 0) {
-    const pct = Number.isInteger(payload.feeBps) ? ` ${dim(`(${payload.feeBps / 100}% Rozo service fee)`)}` : "";
-    out(`  Fee       ${fee} ${currency}${pct}`);
+    const pct = Number.isInteger(payload.feeBps) ? ` ${dim2(`(${payload.feeBps / 100}% Rozo service fee)`)}` : "";
+    out2(`  Fee       ${fee} ${currency}${pct}`);
   }
-  out(`  You pay   ${bold(`${payload.callerPays} ${currency}`)} ${dim("(invoice + fee; no discount on this route)")}`);
+  out2(`  You pay   ${bold2(`${payload.callerPays} ${currency}`)} ${dim2("(invoice + fee; no discount on this route)")}`);
 }
 async function cmdQuote(opts) {
-  if (!opts.json) out(dim("  Reading the payment link\u2026"));
+  if (!opts.json) out2(dim2("  Reading the payment link\u2026"));
   const { payload, exitCode } = await step(run, ["--url", opts.target, ...opts.utmSource ? ["--utm-source", opts.utmSource] : []]);
   if (opts.json) {
-    printJson(payload);
+    printJson2(payload);
     return exitCode;
   }
   if (!payload.success) {
     printError(payload);
     return exitCode;
   }
-  out();
-  out(`  ${bold(payload.merchant ?? "Unknown merchant")}`);
-  out(`  Invoice   ${bold(`${payload.invoice?.amount} ${payload.invoice?.fiat?.currency ?? "USD"}`)}`);
+  out2();
+  out2(`  ${bold2(payload.merchant ?? "Unknown merchant")}`);
+  out2(`  Invoice   ${bold2(`${payload.invoice?.amount} ${payload.invoice?.fiat?.currency ?? "USD"}`)}`);
   printFeeLines(payload, payload.invoice?.fiat?.currency ?? "USD");
-  out(`  Expires   ${payload.coinbaseExpiryIso ?? "unknown"}`);
+  out2(`  Expires   ${payload.coinbaseExpiryIso ?? "unknown"}`);
   const natives = (payload.nativeOffered ?? []).map((n) => presetFor(n.chainId, n.tokenSymbol)).filter(Boolean);
   if (natives.length) {
-    out(`  Native    ${natives.join(", ")} ${dim("(exact-out; price locked about 1 hour)")}`);
+    out2(`  Native    ${natives.join(", ")} ${dim2("(exact-out; price locked about 1 hour)")}`);
   }
-  out();
-  out(dim("  Next: rozo-checkout pay <link> --with usdt-solana"));
-  out();
+  out2();
+  out2(dim2("  Next: rozo-checkout pay <link> --with usdt-solana"));
+  out2();
   return exitCode;
 }
 async function cmdStatus(opts) {
@@ -61770,10 +62680,10 @@ async function cmdStatus(opts) {
   if (opts.timeout !== void 0) argv.push("--timeout", String(opts.timeout));
   if (opts.provider) argv.push("--provider", opts.provider);
   if (opts.watch) argv.push("--watch");
-  if (!opts.json) out(dim("  Checking payment status\u2026 (no money moves)"));
+  if (!opts.json) out2(dim2("  Checking payment status\u2026 (no money moves)"));
   const { payload, exitCode } = await step(run4, argv);
   if (opts.json) {
-    printJson(payload);
+    printJson2(payload);
     return exitCode;
   }
   if (payload.error) {
@@ -61781,36 +62691,36 @@ async function cmdStatus(opts) {
     printSupport();
     return exitCode;
   }
-  out();
-  out(`  State   ${stateLabel(payload.state)}`);
-  if (payload.detail) out(`  ${dim(payload.detail)}`);
+  out2();
+  out2(`  State   ${stateLabel(payload.state)}`);
+  if (payload.detail) out2(`  ${dim2(payload.detail)}`);
   if (payload.expiry?.expiresIn && !payload.terminal) {
-    out(`  Expires in ${payload.expiry.expiresIn}`);
+    out2(`  Expires in ${payload.expiry.expiresIn}`);
   }
   if (payload.expiry?.priceLockExpiresIn && !payload.terminal && payload.state === "awaiting_deposit") {
-    out(`  Price locked for ${payload.expiry.priceLockExpiresIn} ${dim("(native coin: do not send after this)")}`);
+    out2(`  Price locked for ${payload.expiry.priceLockExpiresIn} ${dim2("(native coin: do not send after this)")}`);
   }
-  if (payload.payin?.txHash) out(`  Pay-in  ${payload.payin.txHash}`);
-  if (payload.guidance) out(`  ${payload.escalate ? red(payload.guidance) : dim(payload.guidance)}`);
+  if (payload.payin?.txHash) out2(`  Pay-in  ${payload.payin.txHash}`);
+  if (payload.guidance) out2(`  ${payload.escalate ? red2(payload.guidance) : dim2(payload.guidance)}`);
   printMoneyWarning(payload);
   if (payload.support) printSupport();
-  out();
+  out2();
   return exitCode;
 }
 var LAYER_LABEL = {
-  confirmed: green("confirmed"),
-  detected: yellow("detected"),
-  pending: yellow("pending"),
-  none: dim("none"),
-  unknown: yellow("unknown")
+  confirmed: green2("confirmed"),
+  detected: yellow2("detected"),
+  pending: yellow2("pending"),
+  none: dim2("none"),
+  unknown: yellow2("unknown")
 };
 async function cmdReceipt(opts) {
   const argv = targetToArgs(opts.target);
   if (opts.provider) argv.push("--provider", opts.provider);
-  if (!opts.json) out(dim("  Reading the order\u2026 (no money moves)"));
+  if (!opts.json) out2(dim2("  Reading the order\u2026 (no money moves)"));
   const { payload, exitCode } = await step(run5, argv);
   if (opts.json) {
-    printJson(payload);
+    printJson2(payload);
     return exitCode;
   }
   if (payload.error) {
@@ -61819,47 +62729,47 @@ async function cmdReceipt(opts) {
     return exitCode;
   }
   const r = payload.receipt;
-  out();
-  out(`  Outcome    ${outcomeLabel(r.paymentOutcome)}  ${dim(`(${r.state})`)}`);
-  out(`  Your payment       ${LAYER_LABEL[r.sourcePayment.status] ?? r.sourcePayment.status}` + (r.sourcePayment.txHash ? `  ${r.sourcePayment.txHash}` : ""));
+  out2();
+  out2(`  Outcome    ${outcomeLabel(r.paymentOutcome)}  ${dim2(`(${r.state})`)}`);
+  out2(`  Your payment       ${LAYER_LABEL[r.sourcePayment.status] ?? r.sourcePayment.status}` + (r.sourcePayment.txHash ? `  ${r.sourcePayment.txHash}` : ""));
   if (r.sourcePayment.localSend && r.sourcePayment.status !== "confirmed") {
-    out(dim(`                     this machine sent it (${r.sourcePayment.localSend.status})` + (r.sourcePayment.localSend.txHash ? `: ${r.sourcePayment.localSend.txHash}` : "")));
+    out2(dim2(`                     this machine sent it (${r.sourcePayment.localSend.status})` + (r.sourcePayment.localSend.txHash ? `: ${r.sourcePayment.localSend.txHash}` : "")));
   }
-  out(`  Merchant invoice   ${LAYER_LABEL[r.merchantSettlement.status] ?? r.merchantSettlement.status}` + (r.merchantSettlement.coinbaseStatus ? `  ${dim(r.merchantSettlement.coinbaseStatus)}` : ""));
-  out(`  Service delivered  ${LAYER_LABEL.unknown}`);
-  if (r.merchantSettlement.status === "confirmed") out(`  ${dim(r.serviceDelivery.note)}`);
-  out();
-  out(`  Next: ${r.nextAction.type === "contact_support" ? red(r.nextAction.message) : r.nextAction.message}`);
+  out2(`  Merchant invoice   ${LAYER_LABEL[r.merchantSettlement.status] ?? r.merchantSettlement.status}` + (r.merchantSettlement.coinbaseStatus ? `  ${dim2(r.merchantSettlement.coinbaseStatus)}` : ""));
+  out2(`  Service delivered  ${LAYER_LABEL.unknown}`);
+  if (r.merchantSettlement.status === "confirmed") out2(`  ${dim2(r.serviceDelivery.note)}`);
+  out2();
+  out2(`  Next: ${r.nextAction.type === "contact_support" ? red2(r.nextAction.message) : r.nextAction.message}`);
   if (payload.support) printSupport();
   if (r.paymentOutcome === "settled") printBulkHint();
-  out();
+  out2();
   return exitCode;
 }
 async function cmdResume(opts) {
-  if (!opts.json) out(dim("  Reading the order\u2026 (no money moves)"));
+  if (!opts.json) out2(dim2("  Reading the order\u2026 (no money moves)"));
   const first = await step(run6, [opts.target]);
   let payload = first.payload;
   let exitCode = first.exitCode;
   if (payload.resumable && !opts.json) {
-    out();
-    out(`  Order     ${payload.rozoPaymentId}  ${dim("(unpaid)")}`);
-    out(`  You send  ${bold(payload.display?.amount)} on ${bold(payload.display?.chain)}`);
-    out(`  To        ${payload.display?.payToMasked} ${dim("(full address shown after you confirm)")}`);
+    out2();
+    out2(`  Order     ${payload.rozoPaymentId}  ${dim2("(unpaid)")}`);
+    out2(`  You send  ${bold2(payload.display?.amount)} on ${bold2(payload.display?.chain)}`);
+    out2(`  To        ${payload.display?.payToMasked} ${dim2("(full address shown after you confirm)")}`);
     if (payload.display?.hasMemo) {
-      out(`  Memo      ${payload.display.receiverMemoMasked} ${dim(`(${payload.display.memoType})`)}`);
+      out2(`  Memo      ${payload.display.receiverMemoMasked} ${dim2(`(${payload.display.memoType})`)}`);
     }
     if (payload.display?.native) {
-      if (payload.expiry?.expiresIn) out(`  Price     locked for ${bold(payload.expiry.expiresIn)} more ${dim("(do not send after that)")}`);
+      if (payload.expiry?.expiresIn) out2(`  Price     locked for ${bold2(payload.expiry.expiresIn)} more ${dim2("(do not send after that)")}`);
     } else if (payload.expiry?.expiresIn) {
-      out(`  Expires   in ${bold(payload.expiry.expiresIn)}`);
+      out2(`  Expires   in ${bold2(payload.expiry.expiresIn)}`);
     }
-    if (payload.paymentLink) out(`  Pay page  ${payload.paymentLink}`);
-    out();
+    if (payload.paymentLink) out2(`  Pay page  ${payload.paymentLink}`);
+    out2();
   }
   if (payload.resumable) {
     let go = opts.yes;
     if (!go && !opts.json && process.stdin.isTTY) {
-      go = await askYesNo(`  ${bold("Show the deposit details to pay this now?")} [y/N] `);
+      go = await askYesNo(`  ${bold2("Show the deposit details to pay this now?")} [y/N] `);
     }
     if (go) {
       const second = await step(run6, [opts.target, "--confirm", "--confirm-plan", payload.planId]);
@@ -61868,38 +62778,38 @@ async function cmdResume(opts) {
     }
   }
   if (opts.json) {
-    printJson(payload);
+    printJson2(payload);
     return exitCode;
   }
   if (payload.error) {
     printError(payload);
     printMoneyWarning(payload);
     printSupport();
-    out();
+    out2();
     return exitCode;
   }
   if (!payload.resumable) {
-    out();
-    out(`  State   ${stateLabel(payload.state)}`);
-    out(`  ${payload.message}`);
-    out();
+    out2();
+    out2(`  State   ${stateLabel(payload.state)}`);
+    out2(`  ${payload.message}`);
+    out2();
     return exitCode;
   }
   if (payload.deposit) {
     printDeposit(payload.deposit, opts);
-    out(dim(`  Then: rozo-checkout status ${payload.rozoPaymentId} --watch`));
-    out();
+    out2(dim2(`  Then: rozo-checkout status ${payload.rozoPaymentId} --watch`));
+    out2();
   } else {
-    out(dim("  Deposit details withheld. Open the pay page above, or re-run with --yes."));
-    out();
+    out2(dim2("  Deposit details withheld. Open the pay page above, or re-run with --yes."));
+    out2();
   }
   return exitCode;
 }
 function outcomeLabel(outcome) {
-  if (outcome === "settled") return green(bold(outcome));
-  if (outcome === "needs_attention" || outcome === "unknown") return red(bold(outcome));
-  if (outcome === "expired_unfunded") return yellow(bold(outcome));
-  return bold(outcome);
+  if (outcome === "settled") return green2(bold2(outcome));
+  if (outcome === "needs_attention" || outcome === "unknown") return red2(bold2(outcome));
+  if (outcome === "expired_unfunded") return yellow2(bold2(outcome));
+  return bold2(outcome);
 }
 function presetFor(chainId, tokenSymbol) {
   const hit = PICKER_OPTIONS.find(
@@ -61908,10 +62818,10 @@ function presetFor(chainId, tokenSymbol) {
   return hit ? hit.preset : null;
 }
 function stateLabel(state) {
-  if (state === "settled") return green(bold(state));
-  if (["underpaid", "stuck_after_payment", "unknown"].includes(state)) return red(bold(state));
-  if (["expired_unfunded", "invoice_expired", "deadline_unknown"].includes(state)) return yellow(bold(state));
-  return bold(state);
+  if (state === "settled") return green2(bold2(state));
+  if (["underpaid", "stuck_after_payment", "unknown"].includes(state)) return red2(bold2(state));
+  if (["expired_unfunded", "invoice_expired", "deadline_unknown"].includes(state)) return yellow2(bold2(state));
+  return bold2(state);
 }
 async function cmdPay(opts) {
   let sendResult = null;
@@ -61923,10 +62833,10 @@ async function cmdPay(opts) {
   if (opts.bitrefill) {
     invoiceUsd = Number(opts.bitrefill.amount);
   } else if (!opts.source || opts.payer) {
-    if (!opts.json) out(dim("  Reading the payment link\u2026"));
+    if (!opts.json) out2(dim2("  Reading the payment link\u2026"));
     const q = await step(run, ["--url", opts.target, ...opts.utmSource ? ["--utm-source", opts.utmSource] : []]);
     if (!q.payload.success) {
-      if (opts.json) printJson(q.payload);
+      if (opts.json) printJson2(q.payload);
       else printError(q.payload);
       return q.exitCode;
     }
@@ -61964,7 +62874,7 @@ async function cmdPay(opts) {
         );
       }
       if (!opts.json) {
-        out(`  ${dim(n.ok ? `Payer ${short} holds ${formatNativeHeld(n)}; checked against the exact amount once the order is priced.` : `Payer ${short}: ${opts.source.tokenSymbol} balance not checked (${n.reason}).`)}`);
+        out2(`  ${dim2(n.ok ? `Payer ${short} holds ${formatNativeHeld(n)}; checked against the exact amount once the order is priced.` : `Payer ${short}: ${opts.source.tokenSymbol} balance not checked (${n.reason}).`)}`);
       }
       payer = { address: opts.payer, family };
     } else {
@@ -61976,16 +62886,16 @@ async function cmdPay(opts) {
         );
       }
       if (!result.ok && !opts.json) {
-        out(`  ${yellow(`Could not check balances (${result.reason}). Continuing.`)}`);
+        out2(`  ${yellow2(`Could not check balances (${result.reason}). Continuing.`)}`);
       } else if (result.ok && !opts.json) {
         const hit = (result.options ?? []).find(
           (o) => o.chainId === String(opts.source.chainId) && o.tokenSymbol === String(opts.source.tokenSymbol).toUpperCase()
         );
         const short = `${opts.payer.slice(0, 6)}\u2026${opts.payer.slice(-4)}`;
         if (hit?.balanceUsd != null) {
-          out(`  ${dim(`Payer ${short} holds about $${hit.balanceUsd} of ${opts.source.tokenSymbol} \u2014 enough for this invoice.`)}`);
+          out2(`  ${dim2(`Payer ${short} holds about $${hit.balanceUsd} of ${opts.source.tokenSymbol} \u2014 enough for this invoice.`)}`);
         } else {
-          out(`  ${dim(`Payer ${short}: balance not reported for this coin, so it was not verified.`)}`);
+          out2(`  ${dim2(`Payer ${short}: balance not reported for this coin, so it was not verified.`)}`);
         }
       }
       payer = { address: opts.payer, family };
@@ -62022,10 +62932,10 @@ async function cmdPay(opts) {
       });
     }
   }
-  if (!opts.json) out(dim("  Creating a one-time order\u2026 (no money moves)"));
+  if (!opts.json) out2(dim2("  Creating a one-time order\u2026 (no money moves)"));
   const created = await step(createFlow, baseArgs);
   if (!created.payload.success) {
-    if (opts.json) printJson(created.payload);
+    if (opts.json) printJson2(created.payload);
     else {
       printError(created.payload);
       printMoneyWarning(created.payload);
@@ -62041,46 +62951,46 @@ async function cmdPay(opts) {
     lastPreset: chosenPreset || presetFor(chainId, tokenSymbol)
   });
   if (!opts.json) {
-    out();
-    out(`  ${bold(p.merchant ?? "Unknown merchant")}`);
-    out(`  Invoice   ${bold(`${p.invoice?.amount} ${p.invoice?.currency ?? "USD"}`)}`);
+    out2();
+    out2(`  ${bold2(p.merchant ?? "Unknown merchant")}`);
+    out2(`  Invoice   ${bold2(`${p.invoice?.amount} ${p.invoice?.currency ?? "USD"}`)}`);
     if (p.provider !== "bitrefill") printFeeLines(p, p.invoice?.currency ?? "USD");
     if (p.provider === "bitrefill") {
-      out(`  Bitrefill ${p.bitrefill?.invoiceId} ${dim(`\u2192 ${p.bitrefill?.amount} USDC on Base to ${p.bitrefill?.addressMasked}`)}`);
+      out2(`  Bitrefill ${p.bitrefill?.invoiceId} ${dim2(`\u2192 ${p.bitrefill?.amount} USDC on Base to ${p.bitrefill?.addressMasked}`)}`);
     }
-    out(`  You send  ${bold(p.display?.amount)} on ${bold(p.display?.chain)}${p.display?.shielded ? dim(" (from a shielded balance, Beta)") : ""}`);
-    out(`  To        ${p.display?.payToMasked} ${dim("(full address shown after you confirm)")}`);
+    out2(`  You send  ${bold2(p.display?.amount)} on ${bold2(p.display?.chain)}${p.display?.shielded ? dim2(" (from a shielded balance, Beta)") : ""}`);
+    out2(`  To        ${p.display?.payToMasked} ${dim2("(full address shown after you confirm)")}`);
     if (p.display?.hasMemo) {
-      out(`  Memo      ${p.display.receiverMemoMasked} ${dim(`(${p.display.memoType})`)}`);
+      out2(`  Memo      ${p.display.receiverMemoMasked} ${dim2(`(${p.display.memoType})`)}`);
     }
     const deadline = formatDeadline(p.expiry?.effectiveDeadlineIso);
     if (p.display?.shielded) {
-      out(`  Price     ${bold(`locked ${deadline ?? `for ${p.expiry?.expiresIn ?? "?"}`}`)}`);
-      out(`  ${dim("Pay the exact amount in one transaction before then. Underpayments are not refunded automatically.")}`);
-      out(`  ${dim(`Merchant is paid after ${p.display.requiredConfirmations ?? 1} confirmation${p.display.requiredConfirmations === 2 ? "s" : ""} (about 75 s each).`)}`);
+      out2(`  Price     ${bold2(`locked ${deadline ?? `for ${p.expiry?.expiresIn ?? "?"}`}`)}`);
+      out2(`  ${dim2("Pay the exact amount in one transaction before then. Underpayments are not refunded automatically.")}`);
+      out2(`  ${dim2(`Merchant is paid after ${p.display.requiredConfirmations ?? 1} confirmation${p.display.requiredConfirmations === 2 ? "s" : ""} (about 75 s each).`)}`);
     } else if (p.display?.native) {
-      out(`  Price     ${bold(`locked ${deadline ?? `for ${p.expiry?.expiresIn ?? "?"}`}`)}`);
-      out(`  ${dim("Send exactly this amount before then. After that, do not send it: start a new order.")}`);
-      out(`  ${dim("The coin amount includes an FX spread on top of the service fee.")}`);
+      out2(`  Price     ${bold2(`locked ${deadline ?? `for ${p.expiry?.expiresIn ?? "?"}`}`)}`);
+      out2(`  ${dim2("Send exactly this amount before then. After that, do not send it: start a new order.")}`);
+      out2(`  ${dim2("The coin amount includes an FX spread on top of the service fee.")}`);
     } else {
-      out(`  Expires   ${bold(deadline ?? `in ${p.expiry?.expiresIn ?? "?"}`)}`);
-      out(`  ${dim("After that this order cannot be used and a new one must be created.")}`);
+      out2(`  Expires   ${bold2(deadline ?? `in ${p.expiry?.expiresIn ?? "?"}`)}`);
+      out2(`  ${dim2("After that this order cannot be used and a new one must be created.")}`);
     }
-    out(
-      p.reused ? `  ${dim(`Reusing existing unpaid order ${p.rozoPaymentId} \u2014 nothing new was created.`)}` : `  ${dim(`Order created: ${p.rozoPaymentId}`)}`
+    out2(
+      p.reused ? `  ${dim2(`Reusing existing unpaid order ${p.rozoPaymentId} \u2014 nothing new was created.`)}` : `  ${dim2(`Order created: ${p.rozoPaymentId}`)}`
     );
-    out(`  ${dim("An order you never fund simply expires and costs nothing.")}`);
+    out2(`  ${dim2("An order you never fund simply expires and costs nothing.")}`);
     if (opts.email) {
-      out(
-        p.reused ? `  ${dim(`Contact   ${maskEmail(opts.email)} was not attached: this order already existed.`)}` : `  ${dim(`Contact   ${maskEmail(opts.email)}, so ROZO can reach you if this payment needs attention.`)}`
+      out2(
+        p.reused ? `  ${dim2(`Contact   ${maskEmail(opts.email)} was not attached: this order already existed.`)}` : `  ${dim2(`Contact   ${maskEmail(opts.email)}, so ROZO can reach you if this payment needs attention.`)}`
       );
     }
     printSupport();
-    out();
-    out(dim(`  The amount you send includes bridge and network fees, so it is`));
-    out(dim(`  normally larger than the invoice.`));
-    for (const w of p.confirmation?.warnings ?? []) out(dim(`  \xB7 ${w}`));
-    out();
+    out2();
+    out2(dim2(`  The amount you send includes bridge and network fees, so it is`));
+    out2(dim2(`  normally larger than the invoice.`));
+    for (const w of p.confirmation?.warnings ?? []) out2(dim2(`  \xB7 ${w}`));
+    out2();
   }
   if (payer && p.display?.native && p.display?.coinAmount) {
     const n = await fetchNativeBalance({ chainId, address: payer.address });
@@ -62101,17 +63011,17 @@ async function cmdPay(opts) {
             message: `${short} holds ${formatNativeHeld(n)}; this order needs ${need}. Nothing was sent. The unfunded order simply expires. Choose another coin, or omit --payer to pay from a different wallet.`
           });
           noteFailure(payload);
-          if (opts.json) printJson(payload);
+          if (opts.json) printJson2(payload);
           else printError(payload);
           return EXIT_ERROR;
         }
         if (!opts.json) {
           if (verdict.mark === "affordable") {
-            out(`  ${dim(`Payer ${short} holds ${formatNativeHeld(n)}: enough for ${need}.`)}`);
+            out2(`  ${dim2(`Payer ${short} holds ${formatNativeHeld(n)}: enough for ${need}.`)}`);
           } else {
-            out(`  ${yellow(`Payer ${short} holds ${formatNativeHeld(n)}, but this order needs ${need}.`)}`);
+            out2(`  ${yellow2(`Payer ${short} holds ${formatNativeHeld(n)}, but this order needs ${need}.`)}`);
           }
-          out();
+          out2();
         }
       }
     }
@@ -62123,22 +63033,22 @@ async function cmdPay(opts) {
         message: "Not running on a terminal, so the payment cannot be confirmed interactively. Re-run with --yes once you have reviewed the amount and destination."
       });
       noteFailure(payload);
-      if (opts.json) printJson(payload);
+      if (opts.json) printJson2(payload);
       else printError(payload);
       return EXIT_ERROR;
     }
-    const ok = await askYesNo(`  ${bold("Pay this?")} [y/N] `);
+    const ok = await askYesNo(`  ${bold2("Pay this?")} [y/N] `);
     if (!ok) {
       attemptTrace.abandoned = true;
-      out(dim("  Cancelled. The order was not funded and will simply expire."));
-      out();
+      out2(dim2("  Cancelled. The order was not funded and will simply expire."));
+      out2();
       return EXIT_OK;
     }
   }
-  if (!opts.json) out(dim("  Confirming and releasing the deposit details\u2026 (no money moves yet)"));
+  if (!opts.json) out2(dim2("  Confirming and releasing the deposit details\u2026 (no money moves yet)"));
   const confirmed = await step(createFlow, [...baseArgs, "--confirm", "--confirm-plan", p.confirmation.planId]);
   if (!confirmed.payload.success) {
-    if (opts.json) printJson(confirmed.payload);
+    if (opts.json) printJson2(confirmed.payload);
     else {
       printError(confirmed.payload);
       printMoneyWarning(confirmed.payload);
@@ -62149,7 +63059,7 @@ async function cmdPay(opts) {
   const deposit = confirmed.payload.deposit;
   confirmed.payload.contactEmailProvided = Boolean(p.contactEmailProvided);
   if (!opts.json) {
-    out(`  ${dim(`Confirming order ${rozoPaymentId} \u2014 no second order was created.`)}`);
+    out2(`  ${dim2(`Confirming order ${rozoPaymentId} \u2014 no second order was created.`)}`);
   }
   if (opts.send) {
     const family = chainFamily(deposit.chainId);
@@ -62160,7 +63070,7 @@ async function cmdPay(opts) {
         message: `--send is not available for ${deposit.chain}. Pay the deposit below from your own wallet instead.`
       });
       noteFailure(payload);
-      if (opts.json) printJson(payload);
+      if (opts.json) printJson2(payload);
       else {
         printError(payload);
         printDeposit(deposit, opts);
@@ -62173,7 +63083,7 @@ async function cmdPay(opts) {
     if (opts.rpc) sendArgs.push("--rpc", opts.rpc);
     if (opts.keyfile) sendArgs.push("--keyfile", opts.keyfile);
     if (opts.envFile) sendArgs.push("--env-file", opts.envFile);
-    if (!opts.json) out(dim(opts.dryRun ? "  Preparing (dry run)\u2026" : "  Sending\u2026"));
+    if (!opts.json) out2(dim2(opts.dryRun ? "  Preparing (dry run)\u2026" : "  Sending\u2026"));
     const sent = await step(sender, sendArgs);
     sendResult = sent.payload;
     if (opts.dryRun) attemptTrace.skip = true;
@@ -62181,7 +63091,7 @@ async function cmdPay(opts) {
     else if (sent.exitCode === 3) attemptTrace.sendUnconfirmed = true;
     if (opts.json) {
       if (!sent.payload.success) {
-        printJson({ success: false, step: "pay", order: confirmed.payload, send: sent.payload });
+        printJson2({ success: false, step: "pay", order: confirmed.payload, send: sent.payload });
         return sent.exitCode;
       }
     } else if (!sent.payload.success) {
@@ -62190,16 +63100,16 @@ async function cmdPay(opts) {
       printSupport();
       return sent.exitCode;
     } else if (opts.dryRun) {
-      if (sent.payload.keySource) out(`  ${dim(`would sign with ${sent.payload.keySource}`)}`);
-      out(`  ${green("\u2713")} Dry run only \u2014 nothing was signed or broadcast.`);
-      out();
+      if (sent.payload.keySource) out2(`  ${dim2(`would sign with ${sent.payload.keySource}`)}`);
+      out2(`  ${green2("\u2713")} Dry run only \u2014 nothing was signed or broadcast.`);
+      out2();
       return sent.exitCode;
     } else {
       if (sent.payload.sent?.keySource) {
-        out(`  ${dim(`signing with ${sent.payload.sent.keySource}`)}`);
+        out2(`  ${dim2(`signing with ${sent.payload.sent.keySource}`)}`);
       }
-      out(`  ${green("\u2713")} Sent. tx ${sent.payload.txHash}`);
-      out();
+      out2(`  ${green2("\u2713")} Sent. tx ${sent.payload.txHash}`);
+      out2();
       savePrefs({ lastPreset: chosenPreset || presetFor(chainId, tokenSymbol) });
     }
     if (sent.exitCode !== EXIT_OK && sent.exitCode !== 3) return sent.exitCode;
@@ -62208,11 +63118,11 @@ async function cmdPay(opts) {
   }
   if (!opts.watch) {
     if (opts.json) {
-      printJson({ success: true, step: "pay", order: confirmed.payload, send: sendResult });
+      printJson2({ success: true, step: "pay", order: confirmed.payload, send: sendResult });
     }
     return EXIT_OK;
   }
-  if (!opts.json) out(dim("  Waiting for settlement\u2026 (Ctrl-C to stop; the payment continues)"));
+  if (!opts.json) out2(dim2("  Waiting for settlement\u2026 (Ctrl-C to stop; the payment continues)"));
   const watched = await step(run4, [
     "--rozo-payment-id",
     rozoPaymentId,
@@ -62222,7 +63132,7 @@ async function cmdPay(opts) {
   ]);
   if (watched.payload?.state === "settled") attemptTrace.settled = true;
   if (opts.json) {
-    printJson({
+    printJson2({
       success: Boolean(watched.payload?.success),
       step: "pay",
       order: confirmed.payload,
@@ -62231,74 +63141,74 @@ async function cmdPay(opts) {
     });
     return watched.exitCode;
   }
-  out();
-  out(`  State   ${stateLabel(watched.payload.state)}`);
-  if (watched.payload.detail) out(`  ${dim(watched.payload.detail)}`);
+  out2();
+  out2(`  State   ${stateLabel(watched.payload.state)}`);
+  if (watched.payload.detail) out2(`  ${dim2(watched.payload.detail)}`);
   if (watched.payload.guidance) {
-    out(`  ${watched.payload.escalate ? red(watched.payload.guidance) : dim(watched.payload.guidance)}`);
+    out2(`  ${watched.payload.escalate ? red2(watched.payload.guidance) : dim2(watched.payload.guidance)}`);
   }
   printMoneyWarning(watched.payload);
   if (watched.payload.state !== "settled") printSupport();
   else printBulkHint();
-  out();
+  out2();
   return watched.exitCode;
 }
 function printDeposit(deposit, opts) {
   if (opts.json) return;
-  out(`  ${bold("Send exactly:")}`);
-  out();
+  out2(`  ${bold2("Send exactly:")}`);
+  out2();
   if (deposit.lnInvoice) {
-    out(`    Amount   ${bold(`${deposit.amount} ${isSatsUnit(deposit.amountUnit) ? "sats" : deposit.tokenSymbol}`)}`);
-    out(`    BOLT11   ${deposit.lnInvoice}`);
+    out2(`    Amount   ${bold2(`${deposit.amount} ${isSatsUnit(deposit.amountUnit) ? "sats" : deposit.tokenSymbol}`)}`);
+    out2(`    BOLT11   ${deposit.lnInvoice}`);
     const validMin = minutesRemaining(deposit.expiresAt);
     if (validMin !== null) {
-      out(`    Valid    ${bold(validMin < 1 ? "under 1 more minute" : `${validMin} more minutes`)}`);
+      out2(`    Valid    ${bold2(validMin < 1 ? "under 1 more minute" : `${validMin} more minutes`)}`);
     }
   } else if (deposit.shielded) {
-    out(`    Amount   ${bold(`${deposit.amount} ${deposit.tokenSymbol}`)}  ${dim("(exact, one transaction)")}`);
-    out(`    Chain    ${bold(`${deposit.chain}, shielded (Beta)`)}`);
-    out(`    Address  ${bold(deposit.receiverAddress)}`);
-    out(`    URI      ${deposit.paymentUri}`);
-    out(`             ${dim("(scan or paste this in Zashi or another shielded wallet; it carries the memo)")}`);
-    if (deposit.expiresIn) out(`    Price    locked for ${bold(deposit.expiresIn)} more`);
+    out2(`    Amount   ${bold2(`${deposit.amount} ${deposit.tokenSymbol}`)}  ${dim2("(exact, one transaction)")}`);
+    out2(`    Chain    ${bold2(`${deposit.chain}, shielded (Beta)`)}`);
+    out2(`    Address  ${bold2(deposit.receiverAddress)}`);
+    out2(`    URI      ${deposit.paymentUri}`);
+    out2(`             ${dim2("(scan or paste this in Zashi or another shielded wallet; it carries the memo)")}`);
+    if (deposit.expiresIn) out2(`    Price    locked for ${bold2(deposit.expiresIn)} more`);
     const lock = formatDeadline(deposit.quoteExpiresAt);
-    if (lock) out(`             ${dim(`(${lock})`)}`);
-    out(`    Settles  after ${bold(`${deposit.requiredConfirmations ?? 1} confirmation${deposit.requiredConfirmations === 2 ? "s" : ""}`)} ${dim("(about 75 s each)")}`);
+    if (lock) out2(`             ${dim2(`(${lock})`)}`);
+    out2(`    Settles  after ${bold2(`${deposit.requiredConfirmations ?? 1} confirmation${deposit.requiredConfirmations === 2 ? "s" : ""}`)} ${dim2("(about 75 s each)")}`);
   } else {
-    out(`    Amount   ${bold(`${deposit.amount} ${deposit.tokenSymbol}`)}`);
-    out(`    Chain    ${bold(deposit.chain)}`);
-    out(`    Address  ${bold(deposit.receiverAddress)}`);
+    out2(`    Amount   ${bold2(`${deposit.amount} ${deposit.tokenSymbol}`)}`);
+    out2(`    Chain    ${bold2(deposit.chain)}`);
+    out2(`    Address  ${bold2(deposit.receiverAddress)}`);
     if (deposit.receiverMemo) {
-      out(
-        `    Memo     ${bold(deposit.receiverMemo)}  ${red(`(required, ${deposit.receiverMemoType})`)}`
+      out2(
+        `    Memo     ${bold2(deposit.receiverMemo)}  ${red2(`(required, ${deposit.receiverMemoType})`)}`
       );
     }
     if (deposit.native) {
-      if (deposit.expiresIn) out(`    Price    locked for ${bold(deposit.expiresIn)} more`);
+      if (deposit.expiresIn) out2(`    Price    locked for ${bold2(deposit.expiresIn)} more`);
       const lock = formatDeadline(deposit.quoteExpiresAt);
-      if (lock) out(`             ${dim(`(${lock})`)}`);
+      if (lock) out2(`             ${dim2(`(${lock})`)}`);
     } else if (deposit.expiresIn) {
-      out(`    Expires  in ${bold(deposit.expiresIn)}`);
+      out2(`    Expires  in ${bold2(deposit.expiresIn)}`);
     }
   }
-  out();
+  out2();
   const unit = isSatsUnit(deposit.amountUnit) ? "sats" : deposit.tokenSymbol;
   const where = deposit.lnInvoice ? "over Lightning" : `on ${deposit.chain}`;
-  out(
-    `  Make sure the wallet you pay from holds at least ${bold(`${deposit.amount} ${unit}`)} ${where}.`
+  out2(
+    `  Make sure the wallet you pay from holds at least ${bold2(`${deposit.amount} ${unit}`)} ${where}.`
   );
   if (deposit.shielded) {
-    out(dim("  Pay from a shielded balance, exactly this amount, in one transaction. Underpayments are"));
-    out(dim("  not refunded automatically. After the price lock ends, do not send: start a new order."));
+    out2(dim2("  Pay from a shielded balance, exactly this amount, in one transaction. Underpayments are"));
+    out2(dim2("  not refunded automatically. After the price lock ends, do not send: start a new order."));
   }
   if (deposit.native) {
-    out(dim(`  Plus a little ${deposit.tokenSymbol} for the network fee. The amount that arrives must be`));
-    out(dim("  exactly the amount above: from an exchange, check its withdrawal fee is not taken from it."));
-    out(dim("  After the price lock ends, do not send: start a new order."));
+    out2(dim2(`  Plus a little ${deposit.tokenSymbol} for the network fee. The amount that arrives must be`));
+    out2(dim2("  exactly the amount above: from an exchange, check its withdrawal fee is not taken from it."));
+    out2(dim2("  After the price lock ends, do not send: start a new order."));
   }
-  out(dim("  Copy the address from this block; do not retype it."));
-  out(dim("  Send it exactly once."));
-  out();
+  out2(dim2("  Copy the address from this block; do not retype it."));
+  out2(dim2("  Send it exactly once."));
+  out2();
 }
 function x402Printable(payload) {
   const { body, ...rest } = payload;
@@ -62313,8 +63223,8 @@ function x402Printable(payload) {
 }
 async function cmdX402(opts) {
   if (opts.sub === "help") {
-    if (opts.json) printJson({ success: true, help: X402_HELP, version: VERSION });
-    else out(X402_HELP);
+    if (opts.json) printJson2({ success: true, help: X402_HELP, version: VERSION });
+    else out2(X402_HELP);
     return EXIT_OK;
   }
   let payload;
@@ -62339,11 +63249,11 @@ async function cmdX402(opts) {
     }
   } catch (err2) {
     const failure = formatFailure(err2);
-    if (opts.json) printJson(failure);
+    if (opts.json) printJson2(failure);
     else {
       printError(failure);
       if (failure.error?.details?.idempotencyKey && failure.error.code !== "X402_PAYER_DISABLED") {
-        out(`  ${dim(`idempotencyKey ${failure.error.details.idempotencyKey} (reuse it with --idempotency-key to avoid a second charge)`)}`);
+        out2(`  ${dim2(`idempotencyKey ${failure.error.details.idempotencyKey} (reuse it with --idempotency-key to avoid a second charge)`)}`);
       }
     }
     if (err2?.code) attemptTrace.code = err2.code;
@@ -62351,62 +63261,62 @@ async function cmdX402(opts) {
   }
   const printable = x402Printable(payload);
   if (opts.json) {
-    printJson(printable);
+    printJson2(printable);
     return payload.success ? EXIT_OK : EXIT_ERROR;
   }
   if (opts.sub === "balance") {
-    out();
-    out(`  Balance  ${bold(`$${printable.balanceUsd ?? "?"}`)}`);
-    if (printable.pendingUsd) out(`  Pending  $${printable.pendingUsd}`);
-    if (printable.limits) out(`  Limits   ${dim(JSON.stringify(printable.limits))}`);
-    out(`  Key      ${printable.key.masked} ${dim(`(${printable.key.source})`)}`);
-    out();
+    out2();
+    out2(`  Balance  ${bold2(`$${printable.balanceUsd ?? "?"}`)}`);
+    if (printable.pendingUsd) out2(`  Pending  $${printable.pendingUsd}`);
+    if (printable.limits) out2(`  Limits   ${dim2(JSON.stringify(printable.limits))}`);
+    out2(`  Key      ${printable.key.masked} ${dim2(`(${printable.key.source})`)}`);
+    out2();
     return EXIT_OK;
   }
   if (opts.sub === "topup") {
     const d = printable.deposit;
-    out();
+    out2();
     if (printable.keyCreated) {
-      out(`  ${green("New x402 agent key")} ${printable.keyCreated.keyMasked}, stored in ${printable.keyCreated.storedAt}`);
-      out(`  ${dim("Keep that file private: it owns your x402 balance.")}`);
-      out();
+      out2(`  ${green2("New x402 agent key")} ${printable.keyCreated.keyMasked}, stored in ${printable.keyCreated.storedAt}`);
+      out2(`  ${dim2("Keep that file private: it owns your x402 balance.")}`);
+      out2();
     }
-    out(`  ${bold("Send exactly:")}`);
-    out();
+    out2(`  ${bold2("Send exactly:")}`);
+    out2();
     if (d.lnInvoice) {
-      if (d.amount) out(`    Amount   ${bold(String(d.amount))}`);
-      out(`    BOLT11   ${payload.deposit.lnInvoice}`);
+      if (d.amount) out2(`    Amount   ${bold2(String(d.amount))}`);
+      out2(`    BOLT11   ${payload.deposit.lnInvoice}`);
     } else {
-      out(`    Amount   ${bold(`${d.amount} ${d.token ?? ""}`.trim())}`);
-      if (d.chain) out(`    Chain    ${bold(String(d.chain))}`);
-      out(`    Address  ${bold(payload.deposit.address)}`);
-      if (d.memo) out(`    Memo     ${bold(String(d.memo))}  ${red(`(required${d.memoType ? `, ${d.memoType}` : ""})`)}`);
+      out2(`    Amount   ${bold2(`${d.amount} ${d.token ?? ""}`.trim())}`);
+      if (d.chain) out2(`    Chain    ${bold2(String(d.chain))}`);
+      out2(`    Address  ${bold2(payload.deposit.address)}`);
+      if (d.memo) out2(`    Memo     ${bold2(String(d.memo))}  ${red2(`(required${d.memoType ? `, ${d.memoType}` : ""})`)}`);
     }
-    if (d.expiresAt) out(`    Expires  ${d.expiresAt}`);
-    if (d.orderId) out(`    Order    ${d.orderId}`);
-    out();
-    out(dim(`  ${printable.note}`));
-    out(dim("  Then: rozo-checkout x402 balance"));
-    out();
+    if (d.expiresAt) out2(`    Expires  ${d.expiresAt}`);
+    if (d.orderId) out2(`    Order    ${d.orderId}`);
+    out2();
+    out2(dim2(`  ${printable.note}`));
+    out2(dim2("  Then: rozo-checkout x402 balance"));
+    out2();
     return EXIT_OK;
   }
   const err = (s = "") => process.stderr.write(`${s}
 `);
   if (printable.dryRun) {
     const p = printable.plan;
-    err(`  Would pay ${bold(`${p.amountUsd} USDC`)} on ${p.networkLabel} to ${p.payTo} (budget ${p.budgetUsd}).`);
-    err(dim(`  After approval, repeat with --confirm-plan ${p.confirmPlan} --idempotency-key ${p.idempotencyKey}`));
+    err(`  Would pay ${bold2(`${p.amountUsd} USDC`)} on ${p.networkLabel} to ${p.payTo} (budget ${p.budgetUsd}).`);
+    err(dim2(`  After approval, repeat with --confirm-plan ${p.confirmPlan} --idempotency-key ${p.idempotencyKey}`));
     return EXIT_OK;
   }
   if (printable.paid) {
     const p = printable.payment;
-    err(`  ${green("Paid")} ${p.amountUsd} USDC on ${p.networkLabel} \u2192 HTTP ${printable.status}`);
-    if (p.settlement?.transaction) err(dim(`  tx ${p.settlement.transaction}`));
-    err(dim(`  After approval, repeat with --confirm-plan ${p.confirmPlan} --idempotency-key ${p.idempotencyKey}`));
+    err(`  ${green2("Paid")} ${p.amountUsd} USDC on ${p.networkLabel} \u2192 HTTP ${printable.status}`);
+    if (p.settlement?.transaction) err(dim2(`  tx ${p.settlement.transaction}`));
+    err(dim2(`  After approval, repeat with --confirm-plan ${p.confirmPlan} --idempotency-key ${p.idempotencyKey}`));
   } else {
-    err(dim(`  HTTP ${printable.status}, no payment needed.`));
+    err(dim2(`  HTTP ${printable.status}, no payment needed.`));
   }
-  if (printable.note) err(yellow(`  ${printable.note}`));
+  if (printable.note) err(yellow2(`  ${printable.note}`));
   const body = payload.body;
   process.stdout.write(typeof body === "string" ? body : JSON.stringify(body, null, 2));
   process.stdout.write("\n");
@@ -62414,7 +63324,7 @@ async function cmdX402(opts) {
 }
 async function readBindCode() {
   if (!process.stdin.isTTY) return (await readAllStdin()).trim();
-  const rl = readline2.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+  const rl = readline3.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
   try {
     process.stdout.write("Bind code (input hidden): ");
     rl._writeToOutput = () => {
@@ -62428,20 +63338,20 @@ async function readBindCode() {
 }
 function printSpendRequest(r) {
   if (!r) return;
-  out(`  Request   ${bold(r.displayRef || r.spendRequestId || "?")}${r.displayRef && r.spendRequestId ? dim(`  (${r.spendRequestId})`) : ""}`);
-  out(`  Status    ${bold(r.status || "?")}`);
-  if (r.statusText) out(`            ${r.statusText}`);
-  if (r.merchantDisplay) out(`  Merchant  ${r.merchantDisplay}${r.merchantVerified ? " (verified)" : ""}`);
-  if (r.invoiceAmount) out(`  Invoice   ${r.invoiceAmount} ${r.invoiceCurrency || ""}`.trimEnd());
-  if (r.feeUsdc) out(`  Fee       ${r.feeUsdc} USDC`);
-  if (r.totalDebitUsdc) out(`  Total     ${r.totalDebitUsdc} USDC`);
-  if (r.approvalExpiresAt) out(`  Approve by ${r.approvalExpiresAt}`);
+  out2(`  Request   ${bold2(r.displayRef || r.spendRequestId || "?")}${r.displayRef && r.spendRequestId ? dim2(`  (${r.spendRequestId})`) : ""}`);
+  out2(`  Status    ${bold2(r.status || "?")}`);
+  if (r.statusText) out2(`            ${r.statusText}`);
+  if (r.merchantDisplay) out2(`  Merchant  ${r.merchantDisplay}${r.merchantVerified ? " (verified)" : ""}`);
+  if (r.invoiceAmount) out2(`  Invoice   ${r.invoiceAmount} ${r.invoiceCurrency || ""}`.trimEnd());
+  if (r.feeUsdc) out2(`  Fee       ${r.feeUsdc} USDC`);
+  if (r.totalDebitUsdc) out2(`  Total     ${r.totalDebitUsdc} USDC`);
+  if (r.approvalExpiresAt) out2(`  Approve by ${r.approvalExpiresAt}`);
 }
 async function cmdAgentCheckout(argv) {
   const wantsJson = argv.includes("--json");
   if (!gateOn()) {
-    if (wantsJson) printJson({ success: false, error: { code: "NOT_AVAILABLE", message: NOT_AVAILABLE } });
-    else out(NOT_AVAILABLE);
+    if (wantsJson) printJson2({ success: false, error: { code: "NOT_AVAILABLE", message: NOT_AVAILABLE } });
+    else out2(NOT_AVAILABLE);
     return EXIT_ERROR;
   }
   let opts;
@@ -62449,16 +63359,16 @@ async function cmdAgentCheckout(argv) {
     opts = parseAgentCheckoutArgs(argv);
   } catch (err) {
     const payload2 = formatFailure(err);
-    if (wantsJson) printJson(payload2);
+    if (wantsJson) printJson2(payload2);
     else {
       printError(payload2);
-      out(dim("\n  rozo-checkout --help for usage."));
+      out2(dim2("\n  rozo-checkout --help for usage."));
     }
     return EXIT_USAGE;
   }
   if (opts.help) {
-    if (opts.json) printJson({ success: true, help: AC_HELP, version: VERSION });
-    else out(AC_HELP);
+    if (opts.json) printJson2({ success: true, help: AC_HELP, version: VERSION });
+    else out2(AC_HELP);
     return EXIT_OK;
   }
   const flows = {
@@ -62472,78 +63382,81 @@ async function cmdAgentCheckout(argv) {
     payload = redactDeep(await flows[opts.command]());
   } catch (err) {
     const failure = redactDeep(formatFailure(err));
-    if (opts.json) printJson(failure);
+    if (opts.json) printJson2(failure);
     else {
       printError(failure);
       const d = failure.error.details || {};
-      if (d.spendRequestId) out(`  Existing request: ${d.displayRef || ""} ${d.spendRequestId}`.trimEnd());
-      if (d.idempotencyKey) out(dim(`  Idempotency key ${d.idempotencyKey}`));
-      if (d.retryAfterSeconds) out(dim(`  Retry after ${d.retryAfterSeconds}s.`));
+      if (d.spendRequestId) out2(`  Existing request: ${d.displayRef || ""} ${d.spendRequestId}`.trimEnd());
+      if (d.idempotencyKey) out2(dim2(`  Idempotency key ${d.idempotencyKey}`));
+      if (d.retryAfterSeconds) out2(dim2(`  Retry after ${d.retryAfterSeconds}s.`));
     }
     return EXIT_ERROR;
   }
   if (opts.json) {
-    printJson(payload);
+    printJson2(payload);
     return EXIT_OK;
   }
-  out();
+  out2();
   if (opts.command === "bind") {
-    out(`  ${green("Claimed")} credential ${payload.credentialMasked}  fingerprint ${bold(payload.fingerprint || "?")}`);
-    out(`  Saved to ${payload.storedAt} (mode 0600)`);
-    if (payload.confirmExpiresAt) out(`  Confirm before ${payload.confirmExpiresAt}`);
-    out(`  ${yellow(payload.note)}`);
-    if (payload.tip) out(dim(`  ${payload.tip}`));
+    out2(`  ${green2("Claimed")} credential ${payload.credentialMasked}  fingerprint ${bold2(payload.fingerprint || "?")}`);
+    out2(`  Saved to ${payload.storedAt} (mode 0600)`);
+    if (payload.confirmExpiresAt) out2(`  Confirm before ${payload.confirmExpiresAt}`);
+    out2(`  ${yellow2(payload.note)}`);
+    if (payload.tip) out2(dim2(`  ${payload.tip}`));
   } else if (opts.command === "binding-status") {
-    out(`  Binding   ${bold(payload.status || "?")}  fingerprint ${payload.fingerprint || "?"}  credential ${payload.credentialMasked}`);
-    if (payload.statusText) out(`  ${payload.statusText}`);
+    out2(`  Binding   ${bold2(payload.status || "?")}  fingerprint ${payload.fingerprint || "?"}  credential ${payload.credentialMasked}`);
+    if (payload.statusText) out2(`  ${payload.statusText}`);
   } else if (opts.command === "request") {
     printSpendRequest(payload.request);
-    out(dim(`  Idempotency key ${payload.idempotencyKey}${payload.idempotencyKeyReused ? " (reused)" : ""}`));
-    if (payload.replay) out(dim("  Same request as before (replay)."));
-    out(`  ${yellow(payload.note)}`);
-    if (payload.request?.spendRequestId) out(dim(`  Then: rozo-checkout request-status ${payload.request.spendRequestId}`));
+    out2(dim2(`  Idempotency key ${payload.idempotencyKey}${payload.idempotencyKeyReused ? " (reused)" : ""}`));
+    if (payload.replay) out2(dim2("  Same request as before (replay)."));
+    out2(`  ${yellow2(payload.note)}`);
+    if (payload.request?.spendRequestId) out2(dim2(`  Then: rozo-checkout request-status ${payload.request.spendRequestId}`));
   } else {
     printSpendRequest(payload.request);
   }
-  out();
+  out2();
   return EXIT_OK;
 }
 async function cmdMerchants(opts) {
   const payload = merchantsPayload(await loadDirectory(), opts.find);
   if (opts.json) {
-    printJson(payload);
+    printJson2(payload);
     return EXIT_OK;
   }
   const source = payload.source === "live" ? `live from ${SERVICES_JSON_URL}` : `bundled list as of ${payload.snapshotAsOf} (live directory ${payload.fallbackReason || "unavailable"})`;
-  const row = (v) => `  ${bold(v.name.padEnd(20))} ${v.site.padEnd(32)} ${dim(v.blurb)}`;
-  out();
+  const row = (v) => `  ${bold2(v.name.padEnd(20))} ${v.site.padEnd(32)} ${dim2(v.blurb)}`;
+  out2();
   if (opts.find !== void 0) {
     if (payload.found) {
-      out(row(payload.merchant));
-      out(`  ${payload.merchant.payableWithThisCli ? green(payload.merchant.howToPay) : yellow(payload.merchant.howToPay)}`);
+      out2(row(payload.merchant));
+      out2(`  ${payload.merchant.payableWithThisCli ? green2(payload.merchant.howToPay) : yellow2(payload.merchant.howToPay)}`);
     } else {
-      out(`  "${opts.find}": ${payload.message}.`);
-      if (payload.candidates) out(`  Candidates: ${payload.candidates.join(", ")}`);
-      else out(dim("  Check with: rozo-checkout quote <payment-link>"));
+      out2(`  "${opts.find}": ${payload.message}.`);
+      if (payload.candidates) out2(`  Candidates: ${payload.candidates.join(", ")}`);
+      else out2(dim2("  Check with: rozo-checkout quote <payment-link>"));
     }
   } else {
-    out(`  ${bold("Pay with this CLI")}`);
-    out(dim(`  ${PAY_HERE_HOW_TO}`));
-    for (const v of payload.payableWithThisCli) out(row(v));
-    out();
-    out(`  ${bold("Pay on the web checkout")}`);
-    out(dim(`  Open ${payload.directoryUrl}/<slug> and paste the payment link the service gives you.`));
-    for (const v of payload.payOnWebCheckout) out(row(v));
-    out();
-    out(dim(`  ${payload.count} services. ${NO_EXTRA_ACCOUNT} Coins accepted: ${payload.payWithUrl}`));
+    out2(`  ${bold2("Pay with this CLI")}`);
+    out2(dim2(`  ${PAY_HERE_HOW_TO}`));
+    for (const v of payload.payableWithThisCli) out2(row(v));
+    out2();
+    out2(`  ${bold2("Pay on the web checkout")}`);
+    out2(dim2(`  Open ${payload.directoryUrl}/<slug> and paste the payment link the service gives you.`));
+    for (const v of payload.payOnWebCheckout) out2(row(v));
+    out2();
+    out2(dim2(`  ${payload.count} services. ${NO_EXTRA_ACCOUNT} Coins accepted: ${payload.payWithUrl}`));
   }
-  out(dim(`  Source: ${source}`));
-  out();
+  out2(dim2(`  Source: ${source}`));
+  out2();
   return EXIT_OK;
 }
 async function main9() {
   if (isAgentCheckoutArgv(process.argv.slice(2))) {
     return cmdAgentCheckout(process.argv.slice(2));
+  }
+  if (isGiftArgv(process.argv.slice(2))) {
+    return runGiftCommand(process.argv.slice(2), { version: VERSION });
   }
   if (isX402Argv(process.argv.slice(2))) {
     let x402opts;
@@ -62551,10 +63464,10 @@ async function main9() {
       x402opts = parseX402Args(process.argv.slice(2));
     } catch (err) {
       const payload = formatFailure(err);
-      if (process.argv.includes("--json")) printJson(payload);
+      if (process.argv.includes("--json")) printJson2(payload);
       else {
         printError(payload);
-        out(dim("\n  rozo-checkout x402 --help for usage."));
+        out2(dim2("\n  rozo-checkout x402 --help for usage."));
       }
       return EXIT_USAGE;
     }
@@ -62567,10 +63480,10 @@ async function main9() {
   } catch (err) {
     if (err instanceof CliError) {
       const payload = formatFailure(err);
-      if (process.argv.includes("--json")) printJson(payload);
+      if (process.argv.includes("--json")) printJson2(payload);
       else {
         printError(payload);
-        out(dim("\n  rozo-checkout --help for usage."));
+        out2(dim2("\n  rozo-checkout --help for usage."));
       }
       return EXIT_USAGE;
     }
@@ -62581,13 +63494,13 @@ async function main9() {
       const help = gateOn() ? `${HELP}
 
 ${AC_HELP}` : HELP;
-      if (opts.json) printJson({ success: true, help, version: VERSION });
-      else out(help);
+      if (opts.json) printJson2({ success: true, help, version: VERSION });
+      else out2(help);
       return EXIT_OK;
     }
     case "version":
-      if (opts.json) printJson({ success: true, version: VERSION });
-      else out(VERSION);
+      if (opts.json) printJson2({ success: true, version: VERSION });
+      else out2(VERSION);
       return EXIT_OK;
     case "quote":
       return cmdQuote(opts);
@@ -62607,23 +63520,23 @@ ${AC_HELP}` : HELP;
       } catch (err) {
         if (err instanceof CliError) {
           const payload = formatFailure(err);
-          if (opts.json) printJson(payload);
+          if (opts.json) printJson2(payload);
           else {
             printError(payload);
-            out(dim("\n  rozo-checkout --help for usage."));
+            out2(dim2("\n  rozo-checkout --help for usage."));
           }
           return EXIT_USAGE;
         }
         throw err;
       }
     default:
-      out(HELP);
+      out2(HELP);
       return EXIT_USAGE;
   }
 }
 main9().then((code) => process.exit(code ?? EXIT_OK)).catch((err) => {
   const payload = formatFailure(err);
-  if (process.argv.includes("--json")) printJson(payload);
+  if (process.argv.includes("--json")) printJson2(payload);
   else {
     printError(payload);
     printSupport();

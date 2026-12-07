@@ -23,6 +23,7 @@ metadata:
       - "per-chain public RPCs"   # Mode B only: broadcast the signed transfer
       - "apiserver.mpprouter.dev/v1/x402/*"  # x402 payer: keys, topup, sign, balance
       - "the x402 URL the caller passes"     # x402 pay: the paid request goes there directly
+      - "apiserver.mpprouter.dev/v1/catalog, /v1/quotes, /v1/orders"  # gift cards (beta, by invitation)
     environment_variables:
       read_only:
         - ROZO_CHECKOUT_EVM_KEY          # Mode B (--send) only
@@ -42,10 +43,11 @@ metadata:
         - ROZO_CHECKOUT_AC_BASE         # trusted router or explicit loopback development endpoint
         - ROZO_CHECKOUT_X402_KEY         # x402 agent key (else ~/.rozo-checkout/x402-key)
         - ROZO_CHECKOUT_X402_BASE        # x402 endpoint override (testing)
-    filesystem:
+        - ROZO_GIFT_BUYER_TOKEN          # gift cards: buyer credential override (else ~/.rozo-checkout/gift-buyer-credential)    filesystem:
       - "~/.rozo-checkout/  (state + prefs + optional .env; created by this tool)"
       - "~/.rozo-checkout/agent-checkout-credential (opt-in beta, mode 0600, authenticates owner approval requests)"
       - "~/.rozo-checkout/x402-key  (x402 agent key, mode 0600, written once by x402 topup)"
+      - "~/.rozo-checkout/gift-buyer-credential (gift cards, mode 0600, written by gift login)"
       - ".env in the working directory or a --env-file path (ROZO_CHECKOUT_* keys only)"
       - "Mode B key files, read-only: ~/.config/solana/id.json, a --keyfile path, or the ROZO_CHECKOUT_EVM_KEYSTORE path"
       - ".git metadata read-only (index, and gitdir/commondir resolution for worktrees), to refuse git-tracked key files"
@@ -236,6 +238,53 @@ Router errors to relay as-is: `BITREFILL_DISABLED`, `INVALID_ADDRESS`,
 `INVALID_AMOUNT`, `AMOUNT_OUT_OF_RANGE`, `INVOICE_EXPIRING`, `BLOCKED_ADDRESS`,
 `UNSUPPORTED_SOURCE`, `INVALID_INPUT` (400), and `BITREFILL_NOT_CONFIGURED` /
 `RETRY_LATER` (503: nothing was created, retry later).
+
+## Gift cards (beta, by invitation)
+
+Not publicly available. Only invited buyers can use it, and until the service
+is switched on every gift command fails with `GIFT_NOT_AVAILABLE`. The products
+on offer, their availability and their prices come from the service for each
+order; do not promise a brand, a price or a fee before a quote shows it.
+
+```bash
+# The buyer creates a credential (gb_live_…) on the gift web page. On a terminal
+# gift login asks for it with input hidden; otherwise pipe it in or use a file.
+# Never put it on the command line. Saved at ~/.rozo-checkout/gift-buyer-credential (0600).
+node scripts/dist/cli.js gift login                     # or: gift login --token-file <path>
+node scripts/dist/cli.js gift whoami                    # never prints the credential
+
+node scripts/dist/cli.js gift search --query netflix --country US
+node scripts/dist/cli.js gift product netflix-usa       # packages: package_id and face value
+node scripts/dist/cli.js gift quote --product netflix-usa --package 'netflix-usa<&>30' --chain 8453 --token USDC
+node scripts/dist/cli.js gift buy --quote <quote_id>    # creates the order; sends nothing
+node scripts/dist/cli.js gift status <order_id>         # or: gift orders
+```
+
+1. **Quote, then ask.** Show the user the face value, supplier amount, service
+   fee, total, payment asset and network, and expiry, and get an explicit yes
+   before `gift buy`. A quote with `status: "indicative"` can never be ordered.
+2. **buy creates the order only.** It prints the exact payment instruction from
+   the order's `next_action.payment` (amount, chain, token contract, address,
+   memo if any, pay by). The amount includes the source network and bridge fee.
+   The user pays it from their own wallet, exactly once. There is no gift
+   `--send`. The address is the order's deposit address; it is not a supplier
+   address and is not compared with one.
+3. **Retries are safe.** `gift buy` saves its idempotency key for the quote
+   before sending and reuses it on every retry, so after a timeout rerun the
+   same command: it returns the same order. Never start a second quote to
+   "retry" a purchase.
+4. **Claiming.** When `next_action.type` is `open_owner_claim_page`, give the
+   user the URL. Only the original buyer can claim there, with their Passkey.
+   This CLI never fetches, prints or stores a card code.
+
+Status shows payment received, payout started and completed, supplier
+settlement and fulfillment separately. `--json` prints
+`{success, command, data}` with the service's fields unchanged. Error codes:
+`UNAUTHENTICATED`, `NOT_FOUND`, `INPUT_REQUIRED` (with `fields`),
+`UNSUPPORTED_SOURCE` (with `allowed`), `IDEMPOTENCY_CONFLICT`,
+`QUOTE_ALREADY_ORDERED`, `REQUOTE_REQUIRED` (get a new quote),
+`QUOTE_INDICATIVE`, `PURCHASE_PAUSED` (nothing created; existing orders keep
+working), `RATE_LIMITED`, `GIFT_NOT_AVAILABLE`.
 
 ## OpenRouter top-up — when there is no link yet
 
