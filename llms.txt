@@ -132,7 +132,7 @@ create-invoice with ?beta=zec,zec_shielded): the live payment carries source.rec
 show verbatim as the QR content) and source.zec {receive, payinState, confirmations,
 requiredConfirmations, quoteExpiresAt}. Offer only when quote-invoice lists ZEC in
 supportedSources["9133"] and sourceMeta["ZEC@9133"].shieldedAvailable is true. Beta limit
-$1,200 per payment, minimum $5; 1 confirmation under $110, else 2. Pay the exact amount in
+$3,500 per payment, minimum $5; 1 confirmation under $110, else 2. Pay the exact amount in
 one transaction; underpayments are not refunded automatically. The CLI never sends ZEC.
 Transparent ZEC is not created here: use https://checkout.rozo.ai/zec.
 Native coins (tokenSymbol "ETH", "BNB", "SOL" or "POL" on the chains above; ETH, BNB

@@ -697,7 +697,7 @@ var ZEC_CHAIN_ID = "9133";
 var ZEC_SYMBOL = "ZEC";
 var ZEC_SOURCE_META_KEY = "ZEC@9133";
 var ZEC_BETA_PARAM = "zec,zec_shielded";
-var ZEC_SHIELDED_MAX_USD = 1200;
+var ZEC_SHIELDED_MAX_USD = 3500;
 var ZEC_MIN_USD = 5;
 var ZEC_TWO_CONF_FROM_USD = 110;
 function isZecSource(chainId, tokenSymbol) {

@@ -21,8 +21,11 @@ export const ZEC_SYMBOL = 'ZEC';
 export const ZEC_SOURCE_META_KEY = 'ZEC@9133';
 /** Both quote-invoice and create-invoice must carry this opt-in. */
 export const ZEC_BETA_PARAM = 'zec,zec_shielded';
-/** Beta limit per payment (router ZEC_SHIELDED_MAX_USD). */
-export const ZEC_SHIELDED_MAX_USD = 1200;
+/**
+ * Beta limit per payment (router ZEC_SHIELDED_MAX_USD; was $1,200 before
+ * 2026-12-07). The quote does not report this cap, so it is kept here.
+ */
+export const ZEC_SHIELDED_MAX_USD = 3500;
 /** Router minimum for a ZEC pay-in. */
 export const ZEC_MIN_USD = 5;
 /** Confirmations the custody rail waits for before it advances the merchant. */
