@@ -61866,7 +61866,7 @@ async function giftApi(method, apiPath, { query, body, credential, idempotencyKe
       if (json === null || typeof json !== "object") {
         throw new SkillError("HTTP_BAD_JSON", "The gift service returned a non-JSON body.", { httpStatus: res.status });
       }
-      return { status: res.status, json };
+      return { status: res.status, json: safeBody(json) };
     }
     const hintMs = parseRetryAfter(res.headers?.get?.("retry-after"));
     const retryable = res.status === 429 || res.status === 503 && hintMs !== null;
@@ -61904,14 +61904,15 @@ function errorFields(json) {
   return out3;
 }
 function giftError(status, json, { retryAfterMs = null, retries = 0 } = {}) {
-  const raw = typeof json?.error === "string" ? json.error : typeof json?.error?.code === "string" ? json.error.code : null;
+  const clean2 = json && typeof json === "object" && !Array.isArray(json) ? safeBody(json) : null;
+  const raw = typeof clean2?.error === "string" ? clean2.error : typeof clean2?.error?.code === "string" ? clean2.error.code : null;
   const known = raw !== null && UPSTREAM_CODE_RE2.test(raw);
   let code;
-  if (status === 404 && !known) code = "GIFT_NOT_AVAILABLE";
-  else if (known) code = raw;
+  if (known) code = raw;
+  else if (status === 404) code = "GIFT_NOT_AVAILABLE";
   else if (status === 429) code = "RATE_LIMITED";
-  else code = `HTTP_${status}`;
-  const details = { httpStatus: status, ...errorFields(json) };
+  else code = "UPSTREAM_ERROR";
+  const details = { httpStatus: status, ...errorFields(clean2) };
   if (retryAfterMs !== null) details.retryAfterSeconds = Math.ceil(retryAfterMs / 1e3);
   if (retries) details.retries = retries;
   return new SkillError(code, GIFT_ERROR_MESSAGES[code] || `The gift service returned HTTP ${status}.`, details);

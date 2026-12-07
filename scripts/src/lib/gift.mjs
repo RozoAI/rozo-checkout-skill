@@ -469,7 +469,8 @@ export async function giftApi(
       if (json === null || typeof json !== 'object') {
         throw new SkillError('HTTP_BAD_JSON', 'The gift service returned a non-JSON body.', { httpStatus: res.status });
       }
-      return { status: res.status, json };
+      // Callers only ever see the filtered body; no field is read before this.
+      return { status: res.status, json: safeBody(json) };
     }
 
     const hintMs = parseRetryAfter(res.headers?.get?.('retry-after'));
@@ -517,14 +518,17 @@ export function errorFields(json) {
 
 /** Map a non-OK answer to a stable coded error. */
 export function giftError(status, json, { retryAfterMs = null, retries = 0 } = {}) {
-  const raw = typeof json?.error === 'string' ? json.error : typeof json?.error?.code === 'string' ? json.error.code : null;
+  // Filter first: the code, the reason and every printed field come only from
+  // the filtered body, so card material can never become the error code.
+  const clean = json && typeof json === 'object' && !Array.isArray(json) ? safeBody(json) : null;
+  const raw = typeof clean?.error === 'string' ? clean.error : typeof clean?.error?.code === 'string' ? clean.error.code : null;
   const known = raw !== null && UPSTREAM_CODE_RE.test(raw);
   let code;
-  if (status === 404 && !known) code = 'GIFT_NOT_AVAILABLE'; // the dark Worker answers a plain-text 404
-  else if (known) code = raw;
+  if (known) code = raw;
+  else if (status === 404) code = 'GIFT_NOT_AVAILABLE'; // the dark Worker answers a plain-text 404
   else if (status === 429) code = 'RATE_LIMITED';
-  else code = `HTTP_${status}`;
-  const details = { httpStatus: status, ...errorFields(json) };
+  else code = 'UPSTREAM_ERROR';
+  const details = { httpStatus: status, ...errorFields(clean) };
   if (retryAfterMs !== null) details.retryAfterSeconds = Math.ceil(retryAfterMs / 1000);
   if (retries) details.retries = retries;
   return new SkillError(code, GIFT_ERROR_MESSAGES[code] || `The gift service returned HTTP ${status}.`, details);

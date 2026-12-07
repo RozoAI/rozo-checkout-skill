@@ -143,7 +143,14 @@ test('unit: error mapping is stable; a plain-text 404 is the dark API', () => {
   assert.equal(giftError(409, { error: 'REQUOTE_REQUIRED', reason: 'quote_expired' }).details.reason, 'quote_expired');
   assert.equal(giftError(503, { error: 'PURCHASE_PAUSED', reason: 'funder_send_off' }).code, 'PURCHASE_PAUSED');
   assert.equal(giftError(429, null, { retryAfterMs: 30_000 }).details.retryAfterSeconds, 30);
-  assert.equal(giftError(500, { error: 'not a code <script>' }).code, 'HTTP_500');
+  const generic = giftError(500, { error: 'not a code <script>' });
+  assert.deepEqual([generic.code, generic.details.httpStatus], ['UPSTREAM_ERROR', 500]);
+  // The code is derived only from the filtered body.
+  const carded = giftError(422, { error: { code: 'CARD_ABCD_1234', pin: '9876' } });
+  assert.deepEqual([carded.code, carded.details.httpStatus], ['UPSTREAM_ERROR', 422]);
+  assert.equal(JSON.stringify(carded.details).includes('CARD_ABCD_1234'), false);
+  assert.equal(giftError(409, { error: { code: 'QUOTE_EXPIRED' } }).code, 'QUOTE_EXPIRED');
+  assert.equal(giftError(404, { error: { code: 'CARD_ABCD_1234', pin: '1' } }).code, 'GIFT_NOT_AVAILABLE');
 });
 
 test('unit: server bodies pass through unchanged except card material and credentials', () => {
@@ -747,6 +754,41 @@ test('a card code nested under an object named error is still removed (quote and
       }
     }
   }
+});
+
+test('a card code in error.code is never used as the error code (quote and buy, human and --json)', async () => {
+  for (const route of ['POST /v1/quotes', 'POST /v1/orders']) {
+    const box = loggedIn({ [route]: [err(422, { error: { code: 'CARD_ABCD_1234', pin: '9876' } }), err(409, { error: { code: 'QUOTE_EXPIRED' } })] });
+    const args = route === 'POST /v1/quotes'
+      ? ['quote', '--product', 'steam-usa', '--package', 'steam-usa<&>20', '--chain', '8453', '--token', 'USDC']
+      : ['buy', '--quote', BRANDS.steam.quotePayable.quote_id];
+    const j = await runGift([...args, '--json'], { box });
+    assert.equal(j.code, 1);
+    assert.equal(j.json.error.code, 'UPSTREAM_ERROR');
+    assert.equal(j.json.error.details.httpStatus, 422);
+    // The scenario answers in order; reset the log so the human run sees the same 422.
+    fs.rmSync(box.log);
+    const h = await runGift(args, { box });
+    assert.match(h.stdout, /UPSTREAM_ERROR/);
+    for (const blob of [j.stdout, j.stderr, h.stdout, h.stderr]) {
+      assert.equal(blob.includes('CARD_ABCD_1234'), false, `${route} leaked the card code`);
+      assert.equal(blob.includes('9876'), false, `${route} leaked the pin`);
+    }
+    // A legitimate code in error.code still comes through.
+    const expired = await runGift([...args, '--json'], { box });
+    assert.equal(expired.json.error.code, 'QUOTE_EXPIRED');
+    const expiredHuman = await runGift(args, { box });
+    assert.match(expiredHuman.stdout, /QUOTE_EXPIRED/);
+  }
+});
+
+test('success bodies are filtered at the source: login reads the filtered order list', async () => {
+  const box = sandbox();
+  setRoutes(box, { 'GET /v1/orders': [ok({ orders: [{ ...BRANDS.netflix.orders.ready_to_claim, code: 'CARD-LOGIN-1', pin: '5555' }] })] });
+  const r = await runGift(['login', '--json'], { box, input: TOKEN });
+  assert.equal(r.code, 0, r.stdout);
+  assert.equal(r.json.data.orders, 1);
+  assert.equal(r.stdout.includes('CARD-LOGIN-1'), false);
 });
 
 test('an explicit key that differs from the recorded one is refused (exit 2) and never overwrites it', async () => {
