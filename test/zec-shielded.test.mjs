@@ -151,6 +151,9 @@ test('offer gate: needs ZEC listed, shieldedAvailable, and an invoice inside the
   assert.equal(zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: {}, callerPaysUsd: '10' }).code, 'ZEC_SHIELDED_NOT_AVAILABLE');
   // snake_case spelling is accepted too
   assert.equal(zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: { 'ZEC@9133': { shielded_available: true } }, callerPaysUsd: '10' }).ok, true);
+  // Beta cap is $3,500 per payment (was $1,200).
+  assert.equal(ZEC_SHIELDED_MAX_USD, 3500);
+  assert.equal(zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: { 'ZEC@9133': ZEC_META }, callerPaysUsd: '3500' }).ok, true);
   assert.equal(zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: { 'ZEC@9133': ZEC_META }, callerPaysUsd: String(ZEC_SHIELDED_MAX_USD + 0.01) }).code, 'ZEC_AMOUNT_TOO_HIGH');
   assert.equal(zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: { 'ZEC@9133': ZEC_META }, callerPaysUsd: '4.99' }).code, 'ZEC_AMOUNT_TOO_LOW');
   assert.equal(zecShieldedOfferFor({ supportedSources: { 9133: ['ZEC'] }, sourceMeta: { 'ZEC@9133': ZEC_META }, callerPaysUsd: null }).code, 'ZEC_AMOUNT_UNKNOWN');
@@ -342,7 +345,7 @@ test('create: router refusals surface by code; an offer the quote does not make 
       },
     );
   }
-  await withHttp([['/quote-invoice', () => json(quoteBody({ callerPays: '1500' }))]], async (calls) => {
+  await withHttp([['/quote-invoice', () => json(quoteBody({ callerPays: '3500.01' }))]], async (calls) => {
     const { payload } = await capture(() => runCreateOrder(createArgs()));
     assert.equal(payload.error.code, 'ZEC_AMOUNT_TOO_HIGH');
     assert.ok(!calls.some((c) => c.url.includes('/create-invoice')));

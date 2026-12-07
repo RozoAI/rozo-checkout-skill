@@ -124,7 +124,7 @@ only when the quote says so (`quote.js` reports `zecShielded.offered`;
 before any order exists). Rules to tell the user: pay the exact amount in ONE
 transaction (an exact-out order with a price lock, `deposit.quoteExpiresAt`,
 about 30 minutes); underpayments are not refunded automatically and are held
-for support; the beta limit is $1,200 per payment and the minimum is $5; the
+for support; the beta limit is $3,500 per payment and the minimum is $5; the
 merchant is paid after 1 confirmation under $110 and 2 from $110 (about 75
 seconds each). The order memo travels inside the URI, so never ask for a memo
 and never ask for a refund address. `--send` is not available for ZEC.

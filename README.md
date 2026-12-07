@@ -120,7 +120,7 @@ See https://docs.rozo.ai/start/accepted-currencies and https://docs.rozo.ai/prod
 ZEC from a shielded balance (Beta): `pay <link> --with zec --shielded` prints the
 Unified Address, the exact amount and a ZIP-321 payment URI to scan with a shielded
 wallet such as Zashi. The CLI never sends ZEC. Pay the exact amount in one
-transaction; underpayments are not refunded automatically. Beta limit $1,200 per
+transaction; underpayments are not refunded automatically. Beta limit $3,500 per
 payment, minimum $5. Transparent ZEC: use https://checkout.rozo.ai/zec.
 
 ## Which wallet do I need?
