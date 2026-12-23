@@ -301,7 +301,7 @@ export async function runTopup({ amountUsd, coin }, { fetchImpl, blacklist } = {
     coin: preset.preset,
     requestedUsd: String(amountUsd).trim(),
     deposit,
-    note: 'Send exactly once, from your own wallet. Your x402 balance is credited after the deposit confirms.',
+    note: 'Send exactly once, from your own wallet. After the deposit confirms, your x402 balance is credited the amount you pay minus a 1% fee. Top ups sent from Ethereum pay at least $0.10.',
   };
 }
 

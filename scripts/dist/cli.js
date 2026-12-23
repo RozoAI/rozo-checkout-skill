@@ -59624,6 +59624,8 @@ TOPUP COINS (--with)
   usdt-polygon usdc-polygon usdt-arbitrum usdc-arbitrum usdc-base usdc-stellar
   x402 top ups accept USDC and USDT only. Holding a native coin or sats?
   Use them to top up OpenRouter with ROZO Checkout (rozo-checkout pay).
+  <usd> is the amount you pay. The balance is credited that amount minus a 1% fee.
+  Top ups sent from Ethereum pay at least $0.10.
 
 PAY OPTIONS
   --method <m>            HTTP method (default GET)
@@ -60205,7 +60207,7 @@ async function runTopup({ amountUsd, coin }, { fetchImpl, blacklist } = {}) {
     coin: preset.preset,
     requestedUsd: String(amountUsd).trim(),
     deposit,
-    note: "Send exactly once, from your own wallet. Your x402 balance is credited after the deposit confirms."
+    note: "Send exactly once, from your own wallet. After the deposit confirms, your x402 balance is credited the amount you pay minus a 1% fee. Top ups sent from Ethereum pay at least $0.10."
   };
 }
 async function runBalance({ fetchImpl } = {}) {

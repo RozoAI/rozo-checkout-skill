@@ -764,7 +764,7 @@ Coverage, kept separate on purpose:
 
 | Leg | What works |
 |---|---|
-| Topup (funding the balance) | USDT on Solana, BNB Chain, Ethereum, Polygon, Arbitrum; USDC on Solana, BNB Chain, Ethereum, Polygon, Arbitrum, Base, Stellar. USDC and USDT only; any other coin gets `X402_TOPUP_SOURCE_UNSUPPORTED`. Native coins and sats pay OpenRouter through `pay` (ROZO Checkout) instead |
+| Topup (funding the balance) | The amount is what you pay; the balance is credited that amount minus a 1% fee. Top ups sent from Ethereum pay at least $0.10. Coins: USDT on Solana, BNB Chain, Ethereum, Polygon, Arbitrum; USDC on Solana, BNB Chain, Ethereum, Polygon, Arbitrum, Base, Stellar. USDC and USDT only; any other coin gets `X402_TOPUP_SOURCE_UNSUPPORTED`. Native coins and sats pay OpenRouter through `pay` (ROZO Checkout) instead |
 | Payment (what the seller receives) | USDC on Base (`eip155:8453`), x402 scheme `exact` only. No native coins, no USDT on this leg. Solana payment leg is coming later: an endpoint that only offers Solana USDC returns `X402_UNSUPPORTED` |
 
 How `x402 pay` works, and what it guarantees:
@@ -834,7 +834,7 @@ The balance is debited only by the ledger commit inside `/sign`, after signing; 
 | `/keys` | 429 | `X402_KEY_RATE_LIMITED` | Too many keys created from this IP this hour. | No | Reuse the key you have, or retry later. |
 | `/keys` | 503 | `X402_RETRY` | Key collision. | No | Retry. |
 | `/topup` | 400 | `X402_INVALID_REQUEST` | Body is not JSON, or `amount` is not a USD amount with at most 2 decimals. | No | Fix the request. |
-| `/topup` | 400 | `X402_TOPUP_AMOUNT_OUT_OF_RANGE` | A top up must be between $5 and $500. | No | Pick an amount in range. |
+| `/topup` | 400 | `X402_TOPUP_AMOUNT_OUT_OF_RANGE` | The amount you pay must be between $5 and $500, before the 1% fee. | No | Pick an amount in range. |
 | `/topup` | 400 | `X402_TOPUP_SOURCE_REQUIRED` | `chain` and `token` are missing. The response lists accepted chains. | No | Say which coin you pay with. |
 | `/topup` | 400 | `X402_UNSUPPORTED_CHAIN` | Unknown chain. | No | Use a CAIP-2 id or a name such as `solana`, `base`, `ethereum`, `bsc`, `polygon`, `arbitrum`, `stellar`. |
 | `/topup` | 400 | `X402_TOPUP_SOURCE_UNSUPPORTED` | That coin is not accepted for top ups. May carry a `supported` list. | No | Use USDC or USDT. |
