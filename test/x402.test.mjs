@@ -553,13 +553,14 @@ test('topup: creates a key once (0600 file), then sends {amount, token, chain} w
   state.routes['POST /v1/x402/keys'] = { status: 200, body: { key: 'ak_new_9876543210fedcba' } };
   state.routes['POST /v1/x402/topup'] = {
     status: 200,
-    body: { orderId: 'ord_1', depositAddress: SELLER_SOL, payAmount: '20.2', expiresAt: '2026-10-10T12:00:00Z' },
+    body: { orderId: 'ord_1', depositAddress: SELLER_SOL, payAmount: '20', creditUsd: '19.80', expiresAt: '2026-10-10T12:00:00Z' },
   };
 
   const out = await flows.runTopup({ amountUsd: '20', coin: 'usdt-solana' });
   assert.equal(out.keyCreated.keyMasked, 'ak_…dcba');
   assert.equal(out.deposit.address, SELLER_SOL);
-  assert.equal(out.deposit.amount, '20.2');
+  assert.equal(out.deposit.amount, '20');
+  assert.equal(out.deposit.creditUsd, '19.80');
   assert.doesNotMatch(JSON.stringify(out), /ak_new_9876543210fedcba/);
 
   const stat = fs.statSync(keyPath());
@@ -665,12 +666,13 @@ test('topup: router response shape (paymentId + deposit.{chainId,tokenSymbol,add
   resetServer();
   state.routes['POST /v1/x402/topup'] = {
     status: 200,
-    body: { ok: true, paymentId: 'pay_1', expiresAt: '2026-10-10T12:00:00Z', deposit: { chainId: '900', tokenSymbol: 'USDT', address: SELLER_SOL, memo: null, amount: '20.20' }, creditUsd: '20' },
+    body: { ok: true, paymentId: 'pay_1', expiresAt: '2026-10-10T12:00:00Z', deposit: { chainId: '900', tokenSymbol: 'USDT', address: SELLER_SOL, memo: null, amount: '20' }, creditUsd: '19.80' },
   };
   const out = await flows.runTopup({ amountUsd: '20', coin: 'usdt-solana' });
   assert.equal(out.deposit.orderId, 'pay_1');
   assert.equal(out.deposit.address, SELLER_SOL);
-  assert.equal(out.deposit.amount, '20.20');
+  assert.equal(out.deposit.amount, '20');
+  assert.equal(out.deposit.creditUsd, '19.80');
   assert.equal(out.deposit.chain, '900');
 }));
 
@@ -709,7 +711,7 @@ test('topup: a Stellar deposit always states memo type MEMO_TEXT, even for a num
     resetServer();
     state.routes['POST /v1/x402/topup'] = {
       status: 200,
-      body: { paymentId: 'pay_s2', deposit: { chainId: '1500', tokenSymbol: 'USDC', address: STELLAR_HUB, amount: '20.2', memo: '65371582', ...(memoType ? { memoType } : {}) } },
+      body: { paymentId: 'pay_s2', deposit: { chainId: '1500', tokenSymbol: 'USDC', address: STELLAR_HUB, amount: '20', memo: '65371582', ...(memoType ? { memoType } : {}) } },
     };
     const out = await flows.runTopup({ amountUsd: '20', coin: 'usdc-stellar' });
     assert.equal(out.deposit.address, STELLAR_HUB);
@@ -746,17 +748,17 @@ test('bundled CLI topup prints the Stellar memo with MEMO_TEXT, and no address w
   resetServer();
   state.routes['POST /v1/x402/topup'] = {
     status: 200,
-    body: { paymentId: 'pay_c1', deposit: { chainId: '1500', tokenSymbol: 'USDC', address: STELLAR_HUB, amount: '20.2', memo: '65371582' } },
+    body: { paymentId: 'pay_c1', deposit: { chainId: '1500', tokenSymbol: 'USDC', address: STELLAR_HUB, amount: '20', memo: '65371582' } },
   };
   const ok = (await run(process.execPath, args)).stdout;
-  assert.match(ok, /Amount\s+20\.2 USDC/);
+  assert.match(ok, /Amount\s+20 USDC/);
   assert.match(ok, /Memo\s+65371582\s+\(required, MEMO_TEXT\)/);
   assert.ok(ok.includes(STELLAR_HUB));
 
   resetServer();
   state.routes['POST /v1/x402/topup'] = {
     status: 200,
-    body: { paymentId: 'pay_c2', deposit: { chainId: '1500', tokenSymbol: 'USDC', address: STELLAR_HUB, amount: '20.2' } },
+    body: { paymentId: 'pay_c2', deposit: { chainId: '1500', tokenSymbol: 'USDC', address: STELLAR_HUB, amount: '20' } },
   };
   await assert.rejects(run(process.execPath, args), (e) => {
     const all = `${e.stdout}${e.stderr}`;
