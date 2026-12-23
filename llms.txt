@@ -256,7 +256,8 @@ OpenRouter with ROZO Checkout (https://checkout.rozo.ai).
 Raw HTTP (Authorization: Bearer <agent key ak_...>):
   POST https://apiserver.mpprouter.dev/v1/x402/topup  {"amount":"20","token":"USDT","chain":"900"}
        -> one-time deposit address/order. amount is what you pay. After it confirms, the balance
-          is credited that amount minus a 1% fee. Top ups sent from Ethereum pay at least $0.10.
+          is credited that amount minus a 1% fee (rounded down to the cent).
+          Top ups sent from Ethereum pay at least $0.10.
   POST https://apiserver.mpprouter.dev/v1/x402/sign   {"accepts":[<one entry from the 402>],"budget":"1.00","idempotencyKey":"<uuid>"}
        -> the value for the PAYMENT-SIGNATURE header; replay your request with it
   POST /v1/x402/keys creates the agent key (returned once). GET /v1/x402/balance.
