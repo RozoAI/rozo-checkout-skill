@@ -255,7 +255,9 @@ OpenRouter with ROZO Checkout (https://checkout.rozo.ai).
 
 Raw HTTP (Authorization: Bearer <agent key ak_...>):
   POST https://apiserver.mpprouter.dev/v1/x402/topup  {"amount":"20","token":"USDT","chain":"900"}
-       -> one-time deposit address/order; balance is credited after it confirms
+       -> one-time deposit address/order. amount is what you pay. After it confirms, the balance
+          is credited that amount minus the fee: 1%, rounded down to the cent.
+          Top ups sent from Ethereum pay at least $0.10.
   POST https://apiserver.mpprouter.dev/v1/x402/sign   {"accepts":[<one entry from the 402>],"budget":"1.00","idempotencyKey":"<uuid>"}
        -> the value for the PAYMENT-SIGNATURE header; replay your request with it
   POST /v1/x402/keys creates the agent key (returned once). GET /v1/x402/balance.
@@ -313,7 +315,8 @@ POST /v1/x402/topup (no deposit address is shown on any error, so nothing can
 be sent to it; only pay an address from a 200 response):
 - 400 X402_INVALID_REQUEST: body is not JSON, or amount is not a USD amount
   with at most 2 decimals.
-- 400 X402_TOPUP_AMOUNT_OUT_OF_RANGE: top up must be between $5 and $500.
+- 400 X402_TOPUP_AMOUNT_OUT_OF_RANGE: the amount you pay must be between $5 and
+  $500, before the 1% fee.
 - 400 X402_TOPUP_SOURCE_REQUIRED: say which coin you pay with: chain and
   token. The response lists accepted chains.
 - 400 X402_UNSUPPORTED_CHAIN: unknown chain. Use a CAIP-2 id or a name such as
