@@ -150,9 +150,8 @@ skill: `quote.js` shows the service's current figures in `nativeOffered[].minUsd
 and `maxUsd` for information, and an invoice outside them is refused by
 create-invoice before anything is created; the skill shows that refusal
 verbatim (`step: "create-invoice"`, `refusedBy: "service"`,
-`nothingCreated: true`). At the time of writing: ETH, BNB and SOL take
-OpenRouter invoices of up to 10,000 credits, POL up to $3,500, and native ETH
-on Ethereum needs at least $1. A native order is
+`nothingCreated: true`). At the time of writing, the service reports a $3,500 maximum for native ETH,
+BNB, SOL and POL, and native ETH on Ethereum needs at least $1. A native order is
 **exact-out**, like Lightning: `deposit.amount` is the exact coin amount to
 send, and its price is locked only until `deposit.quoteExpiresAt` (about an
 hour, much shorter than the OpenRouter link, which stays payable about 24

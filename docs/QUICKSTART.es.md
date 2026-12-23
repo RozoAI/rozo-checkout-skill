@@ -35,8 +35,8 @@ terminal y no hay moneda por defecto.
 Una moneda nativa solo se ofrece cuando la cotización de la factura la incluye.
 Los límites por orden los fija el servicio, que rechaza una factura fuera de
 ellos antes de crear nada; la CLI muestra su mensaje (al momento de escribir
-esto: hasta 10,000 créditos de OpenRouter, unos $10,500; POL: hasta $3,500;
-ETH nativo en Ethereum: mínimo $1). Es exact-out:
+esto: ETH, BNB, SOL y POL nativos indican un máximo de $3,500; ETH nativo
+en Ethereum: mínimo $1). Es exact-out:
 envía exactamente la cantidad indicada antes de que termine el precio fijado
 (alrededor de una hora; el enlace de OpenRouter en sí se puede pagar durante
 unas 24 horas desde su creación), y guarda un poco de la misma moneda para el gas. El BTC

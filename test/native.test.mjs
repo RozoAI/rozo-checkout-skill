@@ -970,10 +970,9 @@ test('help text lists every native and Arbitrum preset, and never calls POL beta
     assert.ok(HELP.includes(p), p);
   }
   assert.doesNotMatch(HELP, /beta/i);
-  // Founder 2026-11-18: the promise is up to 10,000 credits; the $12,750 check is margin.
-  assert.match(HELP, /up to 10,000 OpenRouter credits/);
-  assert.doesNotMatch(HELP, /12,000|12,750/);
-  assert.match(HELP, /POL: up to \$3,500/);
+  // Service policy 2026-12-21: native maxUsd is $3,500 for ETH, BNB, SOL and POL.
+  assert.match(HELP, /native ETH, BNB, SOL and POL report a \$3,500 maximum/);
+  assert.doesNotMatch(HELP, /10,000|10,500|12,000|12,750/);
   assert.doesNotMatch(HELP, /\$2,000/);
   assert.match(HELP, /On-chain BTC and Tron/);
 });

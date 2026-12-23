@@ -91,8 +91,8 @@ node scripts/dist/cli.js pay <coinbase-link> --with usdt-solana
 A native coin is offered only when the invoice's quote lists it (`quote` shows
 which). Per-order limits are set by the service, not by this CLI: an invoice
 outside them is refused by the service before anything is created, and the CLI
-shows the service's own message (at the time of writing: up to 10,000
-OpenRouter credits, about $10,500; POL up to $3,500). The order is **exact-out**, like
+shows the service's own message (at the time of writing: native ETH, BNB, SOL
+and POL routes report a $3,500 maximum). The order is **exact-out**, like
 Lightning: send exactly the coin amount in the deposit block. Its price is
 locked only until the time shown (about an hour, while the OpenRouter link
 itself stays payable about 24 hours); after that, do not send it,

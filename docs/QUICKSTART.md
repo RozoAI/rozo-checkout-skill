@@ -34,9 +34,9 @@ only appears on a terminal, and there is no default coin.
 
 A native coin is offered only when the invoice's quote lists it. Per-order
 limits are set by the service, which refuses an invoice outside them before
-anything is created; the CLI shows its message (at the time of writing: up to
-10,000 OpenRouter credits, about $10,500; POL: up to $3,500; native ETH on
-Ethereum: $1 minimum). It is exact-out: send exactly
+anything is created; the CLI shows its message (at the time of writing: native
+ETH, BNB, SOL and POL report a $3,500 maximum; native ETH on Ethereum has a
+$1 minimum). It is exact-out: send exactly
 the coin amount shown, before its price lock ends (about an hour; the OpenRouter
 link itself stays payable about 24 hours), and keep a
 little of the same coin for gas. For on-chain BTC, TRON USDT/TRX, TON USDT/Gram, Arc USDC and Celo USDC/USDT, use the dedicated web routes listed at https://docs.rozo.ai/start/accepted-currencies.

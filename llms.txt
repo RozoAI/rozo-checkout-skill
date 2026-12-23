@@ -178,8 +178,8 @@ the payer also needs some of the same coin for gas. Per-order USD limits are set
 the service, not by the CLI: quote-invoice reports its current figures in nativeMinUsd
 and nativeMaxUsd ({"<chainId>": {"<SYMBOL>": usd}}) for information, and create-invoice
 refuses an order outside them with a 4xx before anything is created (at the time of
-writing: ETH, BNB and SOL up to 10,000 OpenRouter credits, about $10,500; POL up to
-$3,500; native ETH on Ethereum $1 minimum). The CLI shows that refusal verbatim
+writing: native ETH, BNB, SOL and POL report a $3,500 maximum; native ETH on
+Ethereum has a $1 minimum). The CLI shows that refusal verbatim
 (error.code, error.message, error.hint, refusedBy "service", nothingCreated true), and
 --send pays a native coin as a plain transfer of the exact amount.
 
